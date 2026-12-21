@@ -1,0 +1,116 @@
+{
+  "version": 1,
+  "unit": "meter",
+  "up": "+Y",
+  "origin": "底面中心",
+  "description": "百浪白模设计参考值。体宽含自然垂下的双臂。家具以使用面高度为准。",
+  "base": {
+    "height": 1.822,
+    "width": 0.597
+  },
+  "furnishingScale": 1.06,
+  "actors": {
+    "a": {
+      "height": 1.82,
+      "width": 0.55
+    },
+    "b": {
+      "height": 1.92,
+      "width": 0.59
+    }
+  },
+  "surfaces": {
+    "furniture_dining_chair_01": [
+      "seat",
+      0.42,
+      0.48,
+      "餐椅座面"
+    ],
+    "furniture_dining_table_01": [
+      "top",
+      0.72,
+      0.8,
+      "餐桌桌面"
+    ],
+    "furniture_kitchen_counter_01": [
+      "top",
+      0.8,
+      0.95,
+      "厨房操作面"
+    ],
+    "furniture_coffee_table_01": [
+      "top",
+      0.35,
+      0.5,
+      "茶几桌面"
+    ],
+    "furniture_office_chair_01": [
+      "seat",
+      0.4,
+      0.55,
+      "办公椅座面"
+    ],
+    "furniture_executive_desk_01": [
+      "top",
+      0.7,
+      0.81,
+      "办公桌面"
+    ],
+    "furniture_meeting_table_01": [
+      "top",
+      0.7,
+      0.81,
+      "会议桌面"
+    ],
+    "furniture_teacher_desk_01": [
+      "top",
+      0.7,
+      0.81,
+      "教师桌面"
+    ],
+    "furniture_sofa3_01": [
+      "seat",
+      0.38,
+      0.51,
+      "沙发座面"
+    ]
+  },
+  "useSpace": {
+    "furniture_dining_chair_01": 0.5,
+    "furniture_office_chair_01": 0.55,
+    "furniture_conference_chair_01": 0.5,
+    "furniture_kitchen_counter_01": 0.85,
+    "furniture_kitchen_stove_01": 0.85
+  },
+  "rooms": {
+    "home": [
+      4.2,
+      3.8,
+      2.8
+    ],
+    "office": [
+      4.8,
+      4.2,
+      3
+    ],
+    "public": [
+      6,
+      4.8,
+      3.3
+    ],
+    "outdoor": [
+      8,
+      6,
+      3.6
+    ]
+  },
+  "use": {
+    "cluster_office": "office",
+    "cluster_office_meeting": "office",
+    "cluster_monitor_kit": "office",
+    "cluster_ward": "public",
+    "cluster_medical_bay": "public",
+    "cluster_classroom": "public",
+    "cluster_street_corner": "outdoor"
+  }
+}

@@ -1,0 +1,28 @@
+const shapes={
+ lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
+ key:'M12 3 21 12 12 21 3 12zM9 12h6m-3-3v6',prev:'M5 5v14M19 5 8 12l11 7z',next:'M19 5v14M5 5l11 7-11 7z',
+ diamond:'M12 3 21 12 12 21 3 12z',fold:'m5 9 7 7 7-7',
+ folder:'M3 6v13h18V7H11L9 4H3zM3 10h18',download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+ library:'M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM14 15h7v6h-7z',
+ search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',
+ edit:'M4 16L17 3l4 4-13 13-5 1zM14 6l4 4',copy:'M9 9h12v12H9zM5 15H3V3h12v2',
+ save:'M4 4h12l4 4v12H4zM8 4v6h7V4M8 20v-6h8v6',walk:'M14 5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3M5 13l2-4 5-2 4 5 4 1M12 8l-2 6 5 3v5M10 14l-5 7',
+ right:'M9 5l7 7-7 7',undo:'M9 5L3 11l6 6M3 11h11c5 0 7 3 7 8',redo:'M15 5l6 6-6 6m6-6H10c-5 0-7 3-7 8',
+ help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2c-1.5 1-2 1-2 3m0 3h.01',
+ reset:'M3 10a9 9 0 1 1 1 7M3 4v6h6',play:'M6 4l13 8-13 8z',pause:'M8 5v14M16 5v14',
+ plus:'M5 12h14M12 5v14',cube:'M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10',
+ top:'M3 3h18v18H3zM3 14h9V3M17 9h4',move:'M12 2v20M2 12h20M9 5l3-3 3 3M5 9l-3 3 3 3M19 9l3 3-3 3M9 19l3 3 3-3',
+ rotate:'M5 9c-5 2-4 8 7 8 13 0 13-9 0-9H8m3-3L8 8l3 3M12 13v8',
+ fit:'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ grid:'M8 3 2 20h20L16 3zM12 3v17M6 9h12M4 14h16',grid3:'M3 3h18v18H3zM9 3v18m6-18v18M3 9h18M3 15h18',
+ tag:'M3 3h9l10 10-9 9L3 12zM8 8h.1',mouse:'M5 9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 0zM12 6v4',
+ expand:'M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5',
+ lens:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M13 2l-6 11m13-7H11M22 13 16 6M19 19l-5-9M5 18h10M3 8l6 10',
+ film:'M2 4h20v16H2zM7 4v16M17 4v16M2 9h5M2 15h5M17 9h5m-5 6h5',close:'M6 6l12 12M6 18 18 6',
+ eye:'M2 12Q12-3 22 12 12 27 2 12zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',off:'M3 3l18 18M2 12Q5 7 7 7M11 5Q17 5 22 12l-2 2M2 12q6 9 14 6',
+ cam:'M3 6h12v12H3zM15 10l6-4v12l-6-4z',sun:'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
+ letter:'M2 5h20v14H2zM2 6l10 7L22 6',sofa:'M5 11V7q0-3 3-3h8q3 0 3 3v4M3 18v-6q0-3 4 0v2h10v-2q4-3 4 0v6zM5 18v2m14-2v2',
+ table:'M3 8h18v3H3zM6 11l-2 8M18 11l2 8',plant:'M12 15Q4 15 4 7q8 0 8 8m0 1q-1-11 8-13 0 8-8 10M7 16h10l-1 5H8z',
+ remove:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7'
+};
+export function icon(id){return '<svg class="icon" viewBox="0 0 24 24" fill="'+(id==='play'?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+(shapes[id]||shapes.cube)+'"/></svg>'}

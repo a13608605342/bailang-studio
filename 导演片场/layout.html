@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>未寄出的信 · 百浪导演片场</title><style>/*style*/</style></head>
+<body>
+<header>
+<button id="desk" title="返回剧目首页" class="brand">百浪</button>
+<nav id="pageTabs" aria-label="工作区"><button data-page="script"><em>1</em>剧本</button><button data-page="studio" class="on"><em>2</em>导演片场</button><button data-page="assets"><em>3</em>资产</button><button data-page="boards"><em>4</em>分镜</button></nav><button id="setsBtn" data-i="library">场景库</button>
+<div class="trail"><button id="project" title="剧目管理 · 最近打开、素材和历史版本" data-i="folder"><span id="name"></span> ▾</button><i data-i="right"></i><button id="scenes" title="管理场次"></button><button id="libraryBtn" data-i="library" title="从片场库新建场次">快速选景</button></div>
+<input type="file" hidden id="load" accept=".json,application/json">
+<div class="spacer"></div>
+<button id="modelSettings">模型设置</button>
+<div id="saved">未关联目录</div>
+<button id="undo" title="撤销 Ctrl + Z" data-i="undo"></button><button id="redo" title="重做 Ctrl + Shift + Z" data-i="redo"></button>
+<div class="sep"></div>
+<button id="export" title="保存到剧目目录 Ctrl + S" data-i="save">保存</button><button id="help" title="操作帮助" data-i="help"></button>
+<button id="reset" title="还原初始布景" data-i="reset"></button>
+<button id="play" class="primary" data-i="play">放映</button>
+</header>
+<div id="pre" hidden></div>
+<div id="notice" role="status" hidden></div>
+<aside id="left">
+<div class="heading">场景<div class="spacer"></div><button class="small" id="atomOpen" data-i="cube">模型库</button><button id="add" class="small" data-i="plus">添加</button></div>
+<div id="tree"></div>
+</aside>
+<main>
+<div id="stage"><svg id="paths"></svg><div id="labels"></div>
+<div class="tools"><div class="group"><button id="persp" data-i="cube">透视</button><button id="top" data-i="top">顶视</button><button id="walk" title="WASD 移动，拖动环视，Q / E 升降" data-i="walk">漫游</button></div>
+<div class="group"><button id="move" title="移动 W" data-i="move">移动</button><button id="rotate" title="旋转 E" data-i="rotate">旋转</button></div>
+<div class="group"><button id="home" title="恢复全景 H" data-i="fit"></button><button id="grid" title="显示 / 隐藏地面网格" data-i="grid"></button><button id="tags" title="显示 / 隐藏标记" data-i="tag"></button></div></div>
+<div id="walking" hidden>WASD 移动　Q / E 升降　拖动环视　Esc 退出</div><div class="hint" id="gesture"></div>
+<div id="axis"></div>
+<div id="sceneCue" hidden></div><div id="status" role="status"></div>
+</div>
+</main>
+<aside id="right">
+<section id="monitor"><div class="heading"><i class="live"></i>实时取景 <span id="camTitle"></span><div class="spacer"></div><button id="inspectView" title="抽查主体遮挡与出画">查遮挡</button><button data-i="grid3" id="thirds" title="三分线"></button><button data-i="expand" id="large" title="大画面取景"></button></div>
+<div id="frame"><canvas id="screen"></canvas><div id="guides"></div><span>16:9</span></div>
+<div class="lens"><i data-i="lens"></i>焦距 <input id="focal" aria-label="当前镜头焦距" type="range" min="18" max="105"><b id="mm"></b></div></section>
+<section id="props"></section>
+</aside>
+<footer>
+ <div id="railGrip" role="separator" aria-orientation="horizontal" aria-label="时间线高度" title="上下拖动调整时间线高度 · 双击恢复默认" tabindex="0"></div>
+ <div class="striphead">
+  <button id="rewind" data-i="prev" title="回到场首"></button><button id="runScene" data-i="play" title="播放或暂停 · 空格"></button>
+  <button id="toEnd" data-i="next" title="跳至场尾"></button>
+  <input id="positionTime" type="number" min="0" step=".1" aria-label="当前秒数"><span id="totals"></span>
+  <div class="sep"></div>
+  <div id="keyTools">
+   <button id="prevKey" data-i="right" title="上一个关键帧"></button><button id="toggleKey" data-i="key">加关键帧</button><button id="nextKey" data-i="right" title="下一个关键帧"></button>
+  </div>
+  <span id="keyTip">框选两帧，右键选动作</span>
+  <button hidden id="leaveSolo" title="退出人物调度 · Esc"></button>
+  <div class="spacer"></div>
+  <button id="capture" title="用当前透视或漫游视角创建新机位" data-i="cam">从视口取景</button><button id="newCamera" class="small" title="在当前分镜之后插入一个新机位" data-i="plus">新建机位</button>
+  <button id="foldTime" data-i="fold" title="收起或展开时间线"></button>
+ </div>
+ <div id="railScroll"><div id="timeline">
+  <div class="trackRow ticks"><div class="trackName" id="shotCount"></div><div id="ruler" aria-label="拖动播放头" role="slider" tabindex="0"></div></div>
+  <div class="trackRow cuts"><div class="trackName"><i data-i="cam"></i>摄影机</div><div id="clips"></div></div>
+  <div class="trackRow camRow"><button id="camTools" class="trackName" data-i="key" title="运镜模板与人物跟拍">运镜 ▾</button><div id="camLane"></div></div>
+  <div id="lanes"></div>
+  <div class="trackRow propsTrack"><div class="trackName"><i data-i="cube"></i>道具</div><div id="propStrip"></div></div>
+  <div id="timeNeedle"></div>
+ </div></div>
+</footer>
+<div id="camMenu" hidden aria-label="运镜设置"></div>
+<div id="shotMenu" aria-label="分镜机位预设" hidden></div>
+<div id="frameMenu" role="menu" aria-label="关键帧菜单" hidden></div>
+<dialog id="drama" aria-label="剧目管理">
+ <div class="libHead"><i data-i="folder"></i><h3>剧目管理</h3><div class="spacer"></div><button id="closeDrama" title="关闭剧目管理" data-i="close"></button></div>
+ <div class="dramaBody">
+ <nav><button data-section="home" data-i="film">我的剧目</button><button data-section="media" data-i="library">素材目录</button><button data-section="history" data-i="reset">历史版本</button></nav>
+ <div id="dramaContent"></div></div>
+ <div id="feedback" role="status" hidden></div>
+</dialog>
+<input id="pickAssets" type="file" multiple hidden>
+<dialog id="dialog"></dialog>
+<dialog id="library" aria-labelledby="libraryTitle">
+ <div class="libHead"><i data-i="library"></i><h3 id="libraryTitle">片场库</h3><span id="setCount"></span><div class="spacer"></div>
+ <label class="libSearch"><i data-i="search"></i><input type="search" id="query" placeholder="搜索布景或陈设" aria-label="搜索片场"></label>
+ <button id="exitLib" title="关闭片场库" data-i="close"></button></div>
+ <div class="libBody">
+  <div class="shelves"><div id="filters"></div><div id="setGrid"></div><p hidden id="noMatches">没有匹配的布景。<button id="clearSearch">清空筛选</button></p></div>
+  <div class="locationInfo">
+   <div class="hero"><img id="heroImage" alt="默认机位构图"><span>CAM 01</span></div>
+   <div class="locationTitle"><strong id="locationName"></strong><span id="area"></span></div>
+   <p id="description"></p>
+   <form id="useSet">
+    <div id="kitBox" hidden><label for="kit">中心陈设</label><select id="kit"></select></div>
+    <label for="sceneTitle">场次名称</label><input id="sceneTitle" required maxlength="28" autocomplete="off">
+    <label>初始分镜</label>
+    <div id="shotOptions" class="choices"><button type="button" id="singleShot">只留全景</button><button type="button" id="exampleShots">带入 4 镜</button></div>
+    <button id="createScene" type="submit" class="primary" data-i="plus">新建场次</button>
+    <small id="uses"></small>
+   </form>
+  </div>
+ </div>
+</dialog>
+<dialog id="setupCamera" aria-labelledby="createTitle">
+ <div class="setupHead"><i data-i="cam"></i><h3 id="createTitle">新建机位</h3><span id="insertInfo"></span><div class="spacer"></div><button id="closeSetup" title="取消" data-i="close"></button></div>
+ <div class="setupGrid">
+  <div class="shotView">
+   <div class="shotImage"><canvas id="testShot" width="800" height="450"></canvas><span id="testID"></span><span id="testMM"></span></div>
+   <div class="shotMeta"><strong id="testName"></strong><div class="spacer"></div><span id="testPose"></span></div>
+   <div class="setupLabel">快速构图</div>
+   <div id="templates" class="choices">
+    <button data-preset="close">特写</button><button data-preset="wide">俯全景</button><button data-preset="high">俯拍</button><button data-preset="source" id="sourcePreset">沿用本镜</button>
+   </div>
+  </div>
+  <div class="shotControls">
+   <label class="subjectLine"><span>拍摄主体</span><select id="subject"></select></label>
+   <div class="setupLabel">景别</div><div id="sizes" class="choices"></div>
+   <div class="setupLabel">拍摄角度</div><div id="angles" class="choices"></div>
+   <label class="setupLabel" for="bearing">机位方位 <output id="degree"></output></label>
+   <input id="bearing" type="range" min="-180" max="180" step="1">
+   <label class="setupLabel" for="newFocal">焦距 <output id="newMM"></output></label>
+   <input id="newFocal" type="range" min="18" max="105" step="1">
+   <div id="lenses" class="choices"></div>
+  </div>
+ </div>
+ <div class="setupBottom"><span id="creationNote"></span><div class="spacer"></div><button id="cancelSetup">取消</button><button id="keepShot" class="primary">确认机位</button></div>
+</dialog>
+<dialog id="cinema">
+<div class="heading"> <span id="cinName"></span><div class="spacer"></div>
+<button id="deliver">导出 MP4</button><select id="rangeMode" aria-label="放映范围"><option value="all">整场</option><option value="shot">单镜</option></select>
+<select id="lookMode" aria-label="预演材质"><option value="original">原色</option><option value="white">纯白模</option><option value="cast">角色分色</option></select>
+<select id="ratioMode" aria-label="放映画幅"><option selected>16:9</option><option>21:9</option><option>4:3</option><option>1:1</option><option>3:4</option><option>9:16</option></select><button data-i="close" id="exit" title="返回片场"></button></div>
+<div id="screenBox"><canvas id="big"></canvas></div>
+<div class="controls"><button id="toggle" title="播放或暂停"></button><input aria-label="播放进度" type="range" min="0" step=".01" id="seek"><span id="clock"></span></div>
+</dialog>
+<div id="fault" hidden>无法启动三维视口，请用开启硬件加速的新版 Chrome 或 Edge 打开。</div>
+<script type="text/plain" id="license">/*license*/</script><script>/*app*/</script>
+</body></html>

@@ -1,0 +1,178 @@
+import {pointAt} from './project.js';
+import {round,sample,shotStart} from './motion.js';
+import {breadth,stature} from './scale.js';
+
+const rad=Math.PI/180;
+const wrap=x=>(x+540)%360-180;
+const actor=o=>o.kind==='a'||o.kind==='b';
+const face=o=>stature(o)*.87;
+const flat=(x,z)=>({x,z});
+const xy=(origin,o)=>flat(o.x-origin.x,o.z-origin.z);
+const cross=(v,q)=>v.x*q.z-v.z*q.x;
+const dot=(v,q)=>v.x*q.x+v.z*q.z;
+
+export function obstacle(o,row){
+ const [w,h,d]=row.size.map(v=>v*o.size);
+ const c=Math.cos(o.yaw*rad),s=Math.sin(o.yaw*rad);
+ const local=p=>[(p.x-o.x)*c-(p.z-o.z)*s,(p.x-o.x)*s+(p.z-o.z)*c,p.y-o.y];
+ return {o,top:h+o.y,span:Math.max(w,d),gap(p){
+  const [x,z]=local(p);
+  return Math.hypot(Math.max(0,Math.abs(x)-w/2),Math.max(0,Math.abs(z)-d/2))
+ },blocks(a,b){
+  // A phone or envelope can be thinner than the padding of the supporting table.
+  if(Math.min(a.y,b.y)>o.y+h+.0001||Math.max(a.y,b.y)<o.y)return false;
+  const from=local(a),to=local(b),min=[-w/2-.02,-d/2-.02,0],max=[w/2+.02,d/2+.02,h+.0001];
+  let start=0,end=.999;
+  for(let i=0;i<3;i++){
+   const v=to[i]-from[i];
+   if(Math.abs(v)<1e-8){if(from[i]<min[i]||from[i]>max[i])return false;continue}
+   const l=(min[i]-from[i])/v,r=(max[i]-from[i])/v;
+   start=Math.max(start,Math.min(l,r));end=Math.min(end,Math.max(l,r));
+   if(end<start)return false
+  }
+  return true
+ }}
+}
+// Include every cut boundary and turn, not only the composed pose at the mark.
+function samples(cast,from,to){
+ const ticks=new Set([from,round(to-.01)]);
+ for(const a of cast)for(const [j,k] of (a.keys||[]).entries()){
+  const next=a.keys[j+1];if(!next||k.time>=to||next.time<=from)continue;
+  for(let t=Math.max(k.time,from);t<Math.min(next.time,to);t=round(t+.08))ticks.add(t);
+  if(next.time<to)ticks.add(next.time)
+ }
+ return [...ticks].sort((a,b)=>a-b).map(time=>({time,poses:cast.map(a=>({a,...sample(a,time)}))}))
+}
+function hidden(cam,focus,target,poses,blocks){
+ if(blocks.some(b=>b.o!==target&&b.blocks(cam,focus)))return true;
+ const ray=xy(cam,focus);
+ for(const p of poses){
+  if(p.a===target)continue;
+  const v=xy(cam,p),u=Math.min(1,Math.max(0,dot(ray,v)/(dot(ray,ray)||1)));
+  if(cam.y+(focus.y-cam.y)*u>p.y+stature(p.a))continue;
+  if(Math.hypot(v.x-ray.x*u,v.z-ray.z*u)<breadth(p.a)/2+.035)return true
+ }
+ return false
+}
+function gate(cam,p,ratio){
+ const x=p.x-cam.x,z=p.z-cam.z,y=p.y-cam.y,phi=cam.tilt*rad,theta=cam.yaw*rad;
+ const forward=-x*Math.sin(theta)-z*Math.cos(theta);
+ const depth=forward*Math.cos(phi)+y*Math.sin(phi);
+ if(depth<=.06)return 100;
+ return Math.max(Math.abs(x*Math.cos(theta)-z*Math.sin(theta))/ratio,Math.abs(y*Math.cos(phi)-forward*Math.sin(phi)))*cam.mm/(depth*10.125)
+}
+export function wideView(shell,cast,blocks,ratio,sec){
+ const {w,d,h}=shell;
+ const z=round(d/2+Math.max(w/ratio,d*.85,h)*.55);
+ const ticks=samples(cast,0,sec);
+ function evaluate(x,y,mm,depth=z){
+  const cam={name:'空间全景',framing:'全景',x:round(x),y:round(y),z:round(depth),mm,sec};
+  pointAt(cam,0,1,0);
+  let blocked=0,cropped=0,margin=0,occlusion=0,extent=0;
+  const ux=Math.cos(cam.yaw*rad),uz=-Math.sin(cam.yaw*rad);
+  for(const {poses} of ticks)for(const p of poses){
+   const head={x:p.x,y:p.y+face(p.a),z:p.z},height=stature(p.a),half=breadth(p.a)*.33;
+   const point=(f,side=0)=>({x:p.x+side*ux*half,y:p.y+height*f,z:p.z+side*uz*half});
+   const faceLost=hidden(cam,head,p.a,poses,blocks);
+   // A clear line to the eyes is insufficient when another performer masks the torso.
+   const body=[point(.70,-1),point(.7,1),point(.55),point(.36),point(.17)].filter(q=>hidden(cam,q,p.a,poses,blocks)).length;
+   if(faceLost||body>0)blocked++;
+   occlusion+=body*body+(faceLost?12:0);
+   const edge=Math.max(gate(cam,point(1),ratio),gate(cam,point(.02),ratio),gate(cam,point(.7,-1),ratio),gate(cam,point(.7,1),ratio));
+   extent=Math.max(extent,edge);
+   if(edge>1)cropped++;
+   margin+=Math.max(0,edge-.91)
+  }
+  // The projected envelope scales linearly with focal length. Leave headroom
+  // and room for the stride, especially with an elevated camera on an open set.
+  if(cast.length>1&&extent>0&&extent<.86)cam.mm=Math.max(mm,Math.min(35,Math.floor(mm*.86/extent)));
+  return {cam,blocked,cropped,score:(blocked+cropped)*80+occlusion+margin+Math.abs(x)/w+Math.abs(y-h*.82)*.5+Math.abs(22-mm)*.1+Math.abs(z-depth)}
+ }
+ const initial=evaluate(0,h*.82,22);
+ let best=initial;
+ if(best.blocked||best.cropped){
+  const tryView=(x,y,depth)=>{
+   const next=evaluate(x,y,22,depth);
+   if(next.score<best.score)best=next;
+   if(next.cropped){
+    const wider=evaluate(x,y,18,depth);
+    if(wider.score<best.score)best=wider
+   }
+  };
+  for(const yaw of [0,.18,-.18,.34,-.34,.47,-.47,.63,.8])for(const height of [.82,.58,.96,1.22])tryView(w*yaw,h*height,z);
+  if(best.blocked||best.cropped){
+   for(const side of [0,.16,-.16,.32,.44,.55,.7])for(const depth of [.76,.5,.29,.1])for(const height of [1.28,1.55,1.8,2.1])tryView(w*side,h*height,d*depth)
+  }
+ }
+ return {shot:best.cam,initial:initial.blocked+initial.cropped,remaining:best.blocked+best.cropped,samples:ticks.length}
+}
+function anglesFor(target,other,blocks,ticks,shell,ratio,mm,radius,focus){
+ const {w,d}=shell,person=actor(target),options=[];
+ const base=person?target.yaw:0;
+ const p={x:target.x,y:focus,z:target.z};
+ for(const delta of [25,-25,36,-36,16,-16,0,52,-52,74,-74,94,-94,120,-120,150,-150,180]){
+  const angle=wrap(base+delta);
+  const cam={x:round(p.x+Math.sin(angle*rad)*radius),z:round(p.z+Math.cos(angle*rad)*radius),
+   y:round(person?focus+.08:Math.min(2.35,focus+Math.min(.72,radius))),mm};
+  if(cam.x<=-w/2+.1||cam.z<=-d/2+.1)continue;
+  pointAt(cam,p.x,p.y,p.z);
+  let cost=person?Math.abs(Math.abs(delta)-28)+Math.max(0,Math.abs(delta)-65)*4:Math.abs(delta-30);
+  if(cameraInFurniture(cam,blocks,target))continue;
+  if(ticks.some(({poses})=>hidden(cam,p,target,poses,blocks)))continue;
+  if(person&&gate(cam,{...p,y:stature(target)},ratio)>.93)continue;
+  if(other){
+   const axis=xy(target,other),v=xy(target,cam);
+   const facing=dot(axis,v)/(Math.hypot(axis.x,axis.z)*radius||1);
+   cost+=Math.abs(facing-.86)*15;
+   if(Math.abs(cross(axis,v))<.1)cost+=35
+  }
+  options.push({cam,cost,delta})
+ }
+ return options.sort((a,b)=>a.cost-b.cost)
+}
+function cameraInFurniture(cam,blocks,target){
+ return blocks.some(b=>b.o!==target&&b.o.y<cam.y&&b.top>cam.y-.16&&b.gap(cam)<.12)
+}
+export function coverage(s,cast,blocks,ratio,end,notes,priorities=[]){
+ const wide=wideView(s.shell,cast,blocks,ratio,Math.max(4,Math.ceil(end+.25)));
+ s.shots=[wide.shot];
+ if(wide.remaining)notes.push('全景有遮挡或出画，请拖动时间条复核');
+ const actors=cast.slice(0,4),sets=[];
+ let cut=wide.shot.sec;
+ for(const a of actors){
+  const ticks=samples(cast,cut,cut+3);
+  const options=anglesFor(a,cast.find(o=>o!==a),blocks,ticks,s.shell,ratio,43,2.2,stature(a)*.82);
+  sets.push(options);
+  if(options.length)cut+=3
+ }
+ const chosen=sets.map(options=>options[0]);
+ if(sets[0]?.length&&sets[1]?.length){
+  const [a,b]=actors,axis=xy(a,b);
+  const side=c=>cross(axis,xy(a,c.cam));
+  let best=Infinity;
+  for(const l of sets[0])for(const r of sets[1]){
+   if(side(l)*side(r)<=0)continue;
+   const cost=l.cost+r.cost+Math.abs(Math.abs(l.delta)-Math.abs(r.delta))*.22;
+   if(cost<best){chosen[0]=l;chosen[1]=r;best=cost}
+  }
+  if(!Number.isFinite(best))notes.push('反打受限，需核对视线轴')
+ }
+ actors.forEach((a,i)=>{
+  const choice=chosen[i];
+  if(!choice){notes.push(a.name+' · 视线遮挡，需手动取景');return}
+  if(Math.abs(choice.delta)>85)notes.push(a.name+' · 正面空间受限，请检查侧后取景');
+  s.shots.push({...choice.cam,name:a.name.slice(0,22)+'中近景',target:a.name,framing:'近景',sec:3})
+ });
+ const small=blocks.filter(b=>b.o.y>.1&&b.top-b.o.y<.55);
+ const detail=priorities.map(name=>small.find(b=>b.o.name===name)).find(Boolean)||small.find(b=>!/键盘/.test(b.o.name));
+ if(detail){
+  const a=detail.o,ticks=samples(cast,cut,cut+3);
+  const top=detail.frameTop??detail.top;
+  const size=Math.max(detail.span,top-a.y);
+  const distance=size<.12?.45:size<.18?.72:1.12;
+  const choice=anglesFor(a,null,blocks,ticks,s.shell,ratio,size<.18?64:54,distance,(top+a.y)/2)[0];
+  if(choice)s.shots.push({...choice.cam,name:a.name.slice(0,22)+'特写',target:a.name,framing:'特写',sec:3});
+  else notes.push(a.name+' · 特写受阻，需手动取景')
+ }
+ return {wide,shots:s.shots.map((c,i)=>({name:c.name,from:shotStart(s,i),to:shotStart(s,i+1)}))}
+}

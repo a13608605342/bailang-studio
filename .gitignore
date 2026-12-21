@@ -1,0 +1,44 @@
+# 本机账号、剧目、公共模型发布和临时工作目录
+/本地双端/data/
+/outputs/
+/work/
+*.bailang.json
+*.bailang.json.*
+*.sqlite*
+*.db
+*.db-*
+*.glb
+*.gltf
+*.doc
+*.docx
+
+# 凭据与本地设置
+.env
+.env.*
+.npmrc
+.ssh/
+*.pem
+*.key
+*.p12
+*.pfx
+id_ed25519*
+id_rsa*
+credentials*.json
+secrets*.json
+*.local.json
+*.log
+
+# 依赖、构建结果和本机测试截图
+node_modules/
+/导演片场/百浪 · 导演片场.html
+/本地双端/stage.html
+/导演片场/*.png
+*.exe
+*.zip
+*.7z
+*.tmp
+Thumbs.db
+.DS_Store
+
+# 由示例构建或独立模型库编译生成
+/导演片场/layouts.json
