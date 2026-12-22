@@ -1,0 +1,47 @@
+name: 百浪工作台 · 回归检查
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rehearsal-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rehearsal:
+    name: bailang-rehearsal
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      BAILANG_BROWSER: chrome
+    steps:
+      - name: 检出本次变更
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: 准备 Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: 检查提交范围
+        run: node .github/check-files.mjs
+      - name: 从锁文件安装依赖
+        run: npm ci --prefix "导演片场" --ignore-scripts --no-audit --no-fund
+      - name: 创建并校验示例模型
+        run: node "导演片场/sample-library.cjs" --install
+      - name: 构建离线版和本机网页端
+        run: |
+          node "导演片场/build.cjs"
+          node "导演片场/build.cjs" --local-web
+      - name: 验证离线搭景、道具隔离与重开
+        run: node "导演片场/check-sample.mjs"
+      - name: 验证本机网页端
+        run: node "导演片场/check-sample.mjs" --web
