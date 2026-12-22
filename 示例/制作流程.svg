@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="812" viewBox="0 0 1100 812" role="img" aria-labelledby="title desc" lang="zh-CN">
+  <title id="title">百浪工作台的制作流程</title>
+  <desc id="desc">全剧分析梳理人物、道具、剧情时间和地点。地点需求与公共模型共同建立剧目场景库。导演确定基础布景后分场排戏。根据人物动线、摄影机和灯光取得分镜，配合同一布景的多角度空镜，准备视频制作。</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 10 5 0 10Z" fill="#a5bfda"/>
+    </marker>
+    <style>
+      text { font-family: "PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif; font-size: 23px; font-weight: 600; text-anchor: middle; fill: #edf6ff }
+      .line { fill: none; stroke: #a5bfda; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; marker-end: url(#arrow) }
+      .script rect { fill: #183856; stroke: #467aa4 }
+      .place rect { fill: #103f42; stroke: #459989 }
+      .shot rect { fill: #163e73; stroke: #528cd0 }
+      .note { font-size: 19px; font-weight: 400; fill: #c6d7e9 }
+    </style>
+  </defs>
+  <rect width="1100" height="812" rx="20" fill="#0c192b"/>
+  <g class="line">
+    <path d="M332 57H398"/>
+    <path d="M488 86V111H116V139"/>
+    <path d="M302 111V139"/>
+    <path d="M488 111V139"/>
+    <path d="M488 111H674V139"/>
+    <path d="M116 207V292Q116 304 128 304H476Q488 304 488 292V207" style="marker-end:none"/>
+    <path d="M302 207V378"/>
+    <path d="M674 207V225Q674 236 685 236H925Q936 236 936 225V207" style="marker-end:none"/>
+    <path d="M805 236V259"/>
+    <path d="M805 325V378"/>
+    <path d="M610 411H485"/>
+    <path d="M302 444V471H159V500"/>
+    <path d="M302 471H445V500"/>
+    <path d="M159 564V584Q159 594 169 594H435Q445 594 445 584V564" style="marker-end:none"/>
+    <path d="M302 594V619"/>
+    <path d="M805 444V619"/>
+    <path d="M302 697V711Q302 721 312 721H795Q805 721 805 711V697" style="marker-end:none"/>
+    <path d="M550 721V742"/>
+  </g>
+  <g class="script">
+    <rect x="134" y="28" width="198" height="58" rx="12"/>
+    <text x="233" y="65">完整剧本</text>
+    <rect x="398" y="28" width="180" height="58" rx="12"/>
+    <text x="488" y="65">全剧分析</text>
+    <rect x="32" y="139" width="168" height="68" rx="12"/>
+    <text x="116" y="181">人物与关系</text>
+    <rect x="218" y="139" width="168" height="68" rx="12"/>
+    <text x="302" y="181">道具与状态</text>
+    <rect x="404" y="139" width="168" height="68" rx="12"/>
+    <text x="488" y="181">剧情时间线</text>
+    <rect x="590" y="139" width="168" height="68" rx="12"/>
+    <text x="674" y="181">地点与空间</text>
+  </g>
+  <g class="place">
+    <rect x="804" y="139" width="264" height="68" rx="12"/>
+    <text x="936" y="181">公共原子模型库</text>
+    <rect x="610" y="259" width="390" height="66" rx="12"/>
+    <text x="805" y="300">剧目专属场景库</text>
+    <rect x="610" y="378" width="390" height="66" rx="12"/>
+    <text x="805" y="419">确定基础布景</text>
+    <rect x="610" y="619" width="390" height="78" rx="12"/>
+    <text x="805" y="651">多角度场景资产</text>
+    <text x="805" y="679" class="note">从不同方向看同一处布景</text>
+  </g>
+  <g class="shot">
+    <rect x="119" y="378" width="366" height="66" rx="12"/>
+    <text x="302" y="419">场次调度</text>
+    <rect x="32" y="500" width="254" height="64" rx="12"/>
+    <text x="159" y="540">人物表演与动线</text>
+    <rect x="318" y="500" width="254" height="64" rx="12"/>
+    <text x="445" y="540">摄影机与灯光</text>
+    <rect x="119" y="619" width="366" height="78" rx="12"/>
+    <text x="302" y="651">分镜取景</text>
+    <text x="302" y="679" class="note">看每个镜头里的表演和构图</text>
+  </g>
+  <rect x="318" y="742" width="464" height="50" rx="12" fill="#ffd18b"/>
+  <text x="550" y="775" style="fill:#30200c">AI 视频生产准备</text>
+</svg>
