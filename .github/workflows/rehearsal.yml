@@ -60,7 +60,7 @@ jobs:
               }
             }
           }
-          const docs = new Set([...pages, '示例/制作流程.svg']);
+          const docs = new Set([...pages, '示例/制作流程.svg', '示例/two-cuts.gif']);
           const base = process.env.BASE_SHA;
           // 比较整个 PR 或本次推送。手动运行、没有基线或只改工作流时保留完整检查。
           const paths = /^[0-9a-f]{40}$/.test(base) && !/^0+$/.test(base)

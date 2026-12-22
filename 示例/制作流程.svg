@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1100" height="812" viewBox="0 0 1100 812" role="img" aria-labelledby="title desc" lang="zh-CN">
   <title id="title">百浪工作台的制作流程</title>
-  <desc id="desc">全剧分析梳理人物、道具、剧情时间和地点。地点需求与公共模型共同建立剧目场景库。导演确定基础布景后分场排戏。根据人物动线、摄影机和灯光取得分镜，配合同一布景的多角度空镜，准备视频制作。</desc>
+  <desc id="desc">全剧分析梳理人物、道具、剧情时间和地点。根据地点需求，用公共或自有模型建立剧目场景库。创作者确定基础布景后分场排戏。根据人物动线、摄影机和灯光取得分镜，配合同一布景的多角度空镜，准备视频制作。</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" orient="auto" markerUnits="userSpaceOnUse">
       <path d="M0 0 10 5 0 10Z" fill="#a5bfda"/>
@@ -51,7 +51,7 @@
   </g>
   <g class="place">
     <rect x="804" y="139" width="264" height="68" rx="12"/>
-    <text x="936" y="181">公共原子模型库</text>
+    <text x="936" y="181">公共或自有模型库</text>
     <rect x="610" y="259" width="390" height="66" rx="12"/>
     <text x="805" y="300">剧目专属场景库</text>
     <rect x="610" y="378" width="390" height="66" rx="12"/>
