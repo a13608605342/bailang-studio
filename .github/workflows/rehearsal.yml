@@ -1,4 +1,4 @@
-name: 百浪工作台 · 回归检查
+name: 百浪工作台 · 提交检查
 
 on:
   push:
@@ -25,6 +25,7 @@ jobs:
       - name: 检出本次变更
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          fetch-depth: 0
           persist-credentials: false
       - name: 准备 Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
@@ -33,15 +34,56 @@ jobs:
           package-manager-cache: false
       - name: 检查提交范围
         run: node .github/check-files.mjs
+      - name: 核对文档链接并确定是否需要构建工作台
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          node --input-type=module <<'NODE'
+          import {execFileSync} from 'node:child_process';
+          import {appendFileSync, readFileSync} from 'node:fs';
+          import {posix} from 'node:path';
+          const git = (...args) => execFileSync('git', args, {encoding:'utf8'}).split('\0').filter(Boolean);
+          const files = new Set(git('ls-files', '-z'));
+          const pages = ['README.md', 'CONTRIBUTING.md', '开发接手指南.md', '项目思路与模型库.md'];
+          for (const page of pages) {
+            const content = readFileSync(page, 'utf8').replace(/```[^]*?```/g, '');
+            for (const [, url] of content.matchAll(/\]\(([^)\s]+)\)/g)) {
+              if (/^(https?:|mailto:)/i.test(url)) continue;
+              const [path, anchor] = decodeURIComponent(url).split('#');
+              const target = path ? posix.join(posix.dirname(page), path) : page;
+              if (!files.has(target)) throw Error(page + ' 引用了不存在的文件 ' + target);
+              if (anchor && pages.includes(target)) {
+                const headings = readFileSync(target, 'utf8').matchAll(/^#{1,6}\s+(.+)$/gm);
+                const ids = Array.from(headings, h => h[1].trim().toLowerCase().replace(/[^\p{L}\p{N}_ -]/gu, '').replaceAll(' ', '-'));
+                if (!ids.includes(anchor)) throw Error(page + ' 找不到章节 ' + url);
+              }
+            }
+          }
+          const docs = new Set([...pages, '示例/制作流程.svg']);
+          const base = process.env.BASE_SHA;
+          // 比较整个 PR 或本次推送。手动运行、没有基线或只改工作流时保留完整检查。
+          const paths = /^[0-9a-f]{40}$/.test(base) && !/^0+$/.test(base)
+            ? git('diff', '--name-only', '--no-renames', '-z', base, 'HEAD', '--') : [];
+          const docsOnly = paths.some(p => docs.has(p)) &&
+            paths.every(p => docs.has(p) || p === '.github/workflows/rehearsal.yml');
+          console.log(docsOnly ? '文档与检查配置已核对，跳过工作台构建与回归。' : '文档链接已核对，继续工作台检查。');
+          appendFileSync(process.env.GITHUB_OUTPUT, 'docs_only=' + docsOnly + '\n');
+          NODE
       - name: 从锁文件安装依赖
+        if: steps.scope.outputs.docs_only != 'true'
         run: npm ci --prefix "导演片场" --ignore-scripts --no-audit --no-fund
       - name: 创建并校验示例模型
+        if: steps.scope.outputs.docs_only != 'true'
         run: node "导演片场/sample-library.cjs" --install
       - name: 构建离线版和本机网页端
+        if: steps.scope.outputs.docs_only != 'true'
         run: |
           node "导演片场/build.cjs"
           node "导演片场/build.cjs" --local-web
       - name: 验证离线搭景、道具隔离与重开
+        if: steps.scope.outputs.docs_only != 'true'
         run: node "导演片场/check-sample.mjs"
       - name: 验证本机网页端
+        if: steps.scope.outputs.docs_only != 'true'
         run: node "导演片场/check-sample.mjs" --web
