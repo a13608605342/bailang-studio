@@ -106,13 +106,17 @@ try {
   assert.deepEqual(errors,[]);
   console.log('PASS',web?'web':'offline',ref,'2 scenes, shared layout, prop isolation, save and reopen');
   const {passageCase}=await import('./check-passage.mjs');
-  if(web){
-    await click('[data-page=script]');await click('#openSpace');await page.waitForSelector('#mySpace output:text("空间里")');
+  const {interactionCase,interactionData}=await import('./check-interactions.mjs');
+  if(!web)interactionData();
+  for(const [account,run] of [['走廊试排',passageCase],['物件试排',interactionCase]]){
+   if(web){
+    await click('[data-page=script]');await click('#openSpace');await page.waitForSelector('#mySpace output:text("空间里"), #spaceRows button');
     await click('#leaveSpace');await click('button[type=button]');
-    await page.fill('#account','走廊试排');await page.fill('#pass',crypto.randomUUID());
+    await page.fill('#account',account);await page.fill('#pass',crypto.randomUUID());
     await click('button[type=submit]');await page.waitForSelector('#openSpace')
+   }
+   await run(page,web)
   }
-  await passageCase(page,web);
 } finally {
   await browser.close();
   if(server?.pid && server.exitCode===null && server.signalCode===null) {

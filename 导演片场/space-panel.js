@@ -27,6 +27,29 @@ function rehearsal(take){
  return '<section class="spaceRehearse"><div class="spacePair"><b>本场走位</b><button class="small" id="spaceTrails" aria-pressed="true">动线</button></div>'+buttons+tracks+focus+adjust+'</section>'
 }
 const number=i=>String(i).padStart(2,'0');
+function motionControls(take){
+ const interaction=take?.interaction;
+ if(!interaction)return '';
+ const {cue,choices,id,source,sources,performed}=interaction,scene=take.scene;
+ const title=cue.carry?'物件接戏':'推拉调度';
+ const actors=Object.values(take.s.items).filter(a=>!a.hide&&['a','b'].includes(a.kind));
+ const active=scene.operatorName||cue.actor||'';
+ const length=scene.moveLength??cue.length??.45;
+ const lengths=[...new Set([.3,.45,.6,length])].sort((a,b)=>a-b);
+ const axis=scene.moveAxis||cue.axis;
+ const controls=cue.carry?
+  '<label>开场位置<select data-option="carryFrom">'+opt(0,'基础布景',source?.n||0)+
+   sources.map(h=>opt(h.n,'沿用第 '+number(h.n)+' 场收场',source?.n)).join('')+'</select></label>'+
+   (source?'<small>只沿用「'+esc(take.s.items[id].name)+'」的位置，演员按本场安排。</small>':''):
+  '<label>操作对象<select data-option="objectId">'+opt('','按剧本选择',scene.objectId||'')+
+   choices.map(c=>opt(c.id,c.label,scene.objectId)).join('')+opt('off','留到片场手调',scene.objectId)+'</select></label>'+
+   (scene.objectId==='off'?'':'<div class="spacePair"><label>演员<select data-option="operatorName">'+opt('','按剧本选择',active)+actors.map(a=>opt(a.name,a.name,active)).join('')+
+   '</select></label><label>移动距离<select data-option="moveLength">'+lengths.map(l=>opt(l,Math.round(l*100)+' cm',length)).join('')+'</select></label></div>'+
+   '<label>相对物件的方向<select data-option="moveAxis">'+[['back','向后'],['front','向前'],['left','向左'],['right','向右']].map(([k,v])=>opt(k,v,axis)).join('')+'</select></label>');
+ const label=choices.find(c=>c.id===id)?.label;
+ return '<section class="spaceRehearse motionControls"><b>'+title+'</b><p>'+esc(cue.part.replace(/^[△▲]/,'').trim())+'</p>'+controls+
+  (performed?'<small>'+esc(label)+'</small>':'')+'</section>'
+}
 async function preload(scenes){
  const refs=new Map();
  for(const s of scenes)for(const o of Object.values(s.items)){
@@ -46,7 +69,7 @@ export async function openSpaces({get,apply,preview}){
   <div id="spaceScrub"><button class="small" id="spacePlay">▶ 试走位</button><input type="range" aria-label="预览表演时间" min="0" step="0.01" id="spaceTime"><output id="spaceClock"></output></div>
   <div id="spaceShots"></div><div id="spaceSourceLine"></div></main>
   <aside id="spaceSettings"></aside></div>
-  <footer><span id="spaceStatus" role="status"></span><div class="spacer"></div><button id="spaceBack">取消</button><button class="primary" id="spaceApply"></button></footer>`;
+  <footer><span id="spaceStatus" role="status"></span><button class="small" id="spaceCarry" hidden></button><div class="spacer"></div><button id="spaceBack">取消</button><button class="primary" id="spaceApply"></button></footer>`;
  document.body.append(dialog);
  let animate=0,trails=true;
  let current=plan.sites[0],camera=-1,draw=0,busy=false;
@@ -60,7 +83,15 @@ export async function openSpaces({get,apply,preview}){
   const all=plan.sites.filter(t=>t.selected);
   const size=all.reduce((n,s)=>n+s.scenes.filter(a=>!a.omit).length,0);
   $('spaceApply').disabled=busy||!size||all.some(t=>t.error);
-  $('spaceApply').textContent='采用 '+size+' 场并进入片场';
+  const carries=all.flatMap(t=>(t.result||[]).filter(q=>!q.scene.omit&&q.interaction?.source).map(q=>({t,q})));
+  const link=$('spaceCarry');
+  link.hidden=!carries.length;link.disabled=busy;
+  if(carries.length){
+   const {t,q}=carries[0];
+   link.textContent='核对接戏 · '+number(q.interaction.source.n)+' → '+number(q.n)+(carries.length>1?' 等 '+carries.length+' 处':'');
+   link.onclick=()=>{current=t;t.active=t.result.indexOf(q);camera=-1;list();panel()}
+  }
+  $('spaceApply').textContent='采用 '+size+' 场'+(carries.length?'及 '+carries.length+' 处接戏':'并进入片场');
   $('spaceCount').textContent=plan.project.name+'　·　'+plan.sites.length+' 个地点　/　'+plan.sites.reduce((n,s)=>n+s.scenes.length,0)+' 场待搭建'+(plan.skipped?'　·　跳过 '+plan.skipped+' 场已建片场':'');
   status(all.some(t=>t.error)?'勾选的地点中有未完成的布景，请调整或取消勾选。':'确认后新增独立片场，保留已有场次和镜头。')
  }
@@ -152,7 +183,7 @@ export async function openSpaces({get,apply,preview}){
     ${site.groups.length<6?'<select data-option="add" aria-label="添加组合"><option value="">＋ 添加组合</option>'+library.groups.filter(g=>!g.id.includes('street')).map(g=>opt(g.id,g.name,'')).join('')+'</select>':''}`}`;
   const objects=take?Object.values(take.s.items).filter(o=>!o.hide&&o.kind!=='lamp'):[];
   const warning=take?.notes.length?'<p class="warning">'+take.notes.map(esc).join('<br>')+'</p>':'';
-  $('spaceSettings').innerHTML=warning+rehearsal(take)+(take?.actions?.length?'<section class="spaceRehearse"><b>道具接戏</b>'+take.actions.map(a=>'<button class="small" data-action-time="'+a.time+'" title="'+esc(a.text)+'">'+esc(a.name)+' · '+esc(a.label)+'<small>'+(a.time?a.time.toFixed(2)+' s':'开场')+'</small></button>').join('')+'</section>' :'')+stops+fixed+controls+(site.reason?'<p>'+esc(site.reason)+'</p>':'')+
+  $('spaceSettings').innerHTML=warning+motionControls(take)+rehearsal(take)+(take?.actions?.length?'<section class="spaceRehearse"><b>道具接戏</b>'+take.actions.map(a=>'<button class="small" data-action-time="'+a.time+'" title="'+esc(a.text)+'">'+esc(a.name)+' · '+esc(a.label)+'<small>'+(a.time?a.time.toFixed(2)+' s':'开场')+'</small></button>').join('')+'</section>' :'')+stops+fixed+controls+(site.reason?'<p>'+esc(site.reason)+'</p>':'')+
    (shell?'<p>'+shell.w+' × '+shell.d+' × '+shell.h+' 米　·　'+Math.round(shell.w*shell.d)+' m²</p>':'')+
    (take?'<h4>本场清单 · '+objects.length+'</h4><div class="spaceItems">'+objects.map(o=>{
     const w=source.wants.get(rowFor(plan.byId,o)?.id);
@@ -170,15 +201,24 @@ export async function openSpaces({get,apply,preview}){
   const el=e.target,d=el.dataset,v=el.value,group=current.groups[el.closest('[data-group]')?.dataset.group];
   if(d.check!==undefined){
    const site=plan.sites[d.check];site.selected=el.checked;for(const scene of site.scenes)scene.omit=!el.checked;
+   if(site.scenes.some(t=>t.interaction)){solveSite(site);if(current===site)panel()}
    if(site===current&&$('useTake'))$('useTake').checked=el.checked;
    count();return
   }
   if(el.id==='useTake'){
    if(!current.selected)for(const scene of current.scenes)scene.omit=true;
    current.scenes[current.active].omit=!el.checked;
-   current.selected=current.scenes.some(a=>!a.omit);list();return
+   current.selected=current.scenes.some(a=>!a.omit);
+   if(current.scenes.some(t=>t.interaction))rebuild();else list();
+   return
   }
   if(!d.option)return;
+  const local=current.scenes[current.active];
+  if(['carryFrom','moveLength','moveAxis','objectId','operatorName'].includes(d.option)){
+   local[d.option]=['carryFrom','moveLength'].includes(d.option)?+v:v;
+   rebuild();return
+  }
+  if(['variant','add','mode','set'].includes(d.option))for(const t of current.scenes)delete t.objectId;
   if(['bay','stop'].includes(d.option))current.scenes[current.active][d.option]=d.option==='bay'?Number(v):v;
   else if(d.option==='set')current.fixed=current.sets.find(s=>s.uid===v);
   else if(d.option==='mode')current.template=v==='1';
@@ -210,9 +250,9 @@ export async function openSpaces({get,apply,preview}){
   if(d.site!==undefined){current=plan.sites[d.site];camera=-1;list();panel()}
   if(d.take!==undefined){current.active=+d.take;camera=-1;panel()}
   if(d.shot!==undefined){camera=+d.shot;picture()}
-  if(d.remove!==undefined){current.groups.splice(+d.remove,1);rebuild()}
+  if(d.remove!==undefined){for(const t of current.scenes)delete t.objectId;current.groups.splice(+d.remove,1);rebuild()}
   if(el.id==='spaceAI')pause();
-  if(el.id==='spaceAI')adviseSpace(current,plan,advice=>{Object.assign(current,advice);rebuild()});
+  if(el.id==='spaceAI')adviseSpace(current,plan,advice=>{for(const t of current.scenes)delete t.objectId;Object.assign(current,advice);rebuild()});
   if(['spaceBack','spaceCancel'].includes(el.id))dialog.close()
  };
  $('spaceApply').onclick=async()=>{

@@ -42,7 +42,7 @@ function groupOptions(g,i,shell,blocked,shape){
  return {i,area,members,rects,choices,zone,origin}
 }
 // Enumerate alternatives across groups. Fixed choices are never nudged to make a placement fit.
-export function solve(groups,shell,obstacles,shape,gap=0){
+export function solve(groups,shell,obstacles,shape,gap=0,accept=null){
  const fixed=obstacles.map(bounds);
  const jobs=groups.map((g,i)=>groupOptions(g,i,shell,fixed,shape));
  const failed=jobs.find(j=>!j.choices.length);
@@ -51,7 +51,12 @@ export function solve(groups,shell,obstacles,shape,gap=0){
  const selected=[],occupied=[];
  let budget=30000;
  function search(k){
-  if(k===order.length)return true;
+  if(k===order.length){
+   if(!accept)return true;
+   const result=accept(selected);
+   if(result===null)budget=0;
+   return !!result
+  }
   const job=order[k],prev=selected[job.i-1];
   const weighted=job.choices.map(p=>{
    let score=p.cost;

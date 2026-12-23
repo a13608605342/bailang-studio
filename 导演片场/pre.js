@@ -190,7 +190,7 @@ export function preproduction({get,save,toast,applySpaces,previewSpace,append,ac
   const s=linked(p);
   const raw=s&&Number(s.shots.reduce((a,b)=>a+b.sec,0).toFixed(2));
   if(s)return '<div class="setThumb"><canvas id="linkedFrame" aria-label="当前片场首镜"></canvas><div><b>'+esc(s.name)+'</b><small>'+s.shots.length+' 镜 · '+(raw===cutLength(s)?raw+' 秒':'剪辑 '+cutLength(s)+' 秒<br>表演 '+raw+' 秒')+'</small></div></div>'+
-   (s.takeFrom?'<small class="fitHint">续自 '+esc(s.takeFrom.name)+' · '+(s.takeFrom.edge==='start'?'开场':'收场')+' '+s.takeFrom.time+' 秒 · 独立副本</small>':'')+
+   (s.takeFrom?'<small class="fitHint">'+(s.takeFrom.item?'仅「'+esc(s.takeFrom.item.name)+'」':'')+'续自 '+esc(s.takeFrom.name)+' · '+(s.takeFrom.edge==='start'?'开场':'收场')+' '+s.takeFrom.time+' 秒 · 独立副本</small>':'')+
    '<div id="takeProps">'+propSummary(p,s)+'</div><div class="preLine">'+btn('editBoard','编排分镜','film')+btn('editStage','进入片场','right','primary')+'</div>'+btn('detach','解除关联','','subtle');
   const match=sceneMatch(p.place),loc=locationOf(p.suggested)>=0?locationOf(p.suggested):match.index,free=get().scenes.map((s,i)=>({s,i})).filter(({s})=>!s.uid||!parts().some(a=>a.link===s.uid));
   const likely=free.find(({s})=>s.name===p.place)||(match.kind==='exact'&&free.find(({s})=>s.location===loc));

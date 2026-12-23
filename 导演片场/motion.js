@@ -1,4 +1,4 @@
-export const names={slide:'平移',walk:'行走',run:'跑步',turn:'转身',sit:'坐下',rise:'起身',hand:'抬手',hold:'停留'};
+export const names={slide:'平移',walk:'行走',run:'跑步',turn:'转身',sit:'坐下',rise:'起身',hand:'抬手',pull:'推拉',hold:'停留'};
 export const propNames={slide:'平移',glide:'缓动',spin:'旋转',hold:'停留'};
 export const isProp=o=>!!o?.kind&&!['a','b','lamp','pupil'].includes(o.kind);
 export const actionNames=o=>isProp(o)?propNames:names;
@@ -170,7 +170,12 @@ export function sample(o,t){
   }
   if(o.moves?.some(c=>c.start>=postureTime&&c.start<a.time&&['sit','rise','walk','run'].includes(c.kind)))seated=null;
   if(seated!==null)p.seated=seated;
-  const u=(t-a.time)/(b.time-a.time),smooth=ease(u),amount=kind==='hold'?0:kind==='turn'||kind==='glide'?smooth:u;
+  const u=(t-a.time)/(b.time-a.time),smooth=ease(u);
+  const amount=kind==='hold'?0:kind==='pull'?ease(clamp((u-.2)/.6,0,1)):kind==='turn'||kind==='glide'?smooth:u;
+  if(kind==='pull'){
+   p.reach=ease(Math.min(1,u*5,(1-u)*5));
+   p.sideStep=Math.sin(amount*Math.PI)*Math.sign((b.x-a.x)*Math.cos(a.yaw*rad)-(b.z-a.z)*Math.sin(a.yaw*rad))
+  }
   for(const k of ['x','y','z'])p[k]=a[k]+(b[k]-a[k])*amount;
   const arc=wrap(b.yaw-a.yaw);
   p.yaw=wrap(a.yaw+((kind==='turn'||kind==='spin')&&!arc?360:arc)*amount);

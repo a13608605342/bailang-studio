@@ -1,6 +1,7 @@
 import {hall} from './landmarks.js';
 import {passageRoutes} from './passage.js';
 import {prepareStates,placeStates} from './space-actions.js';
+import {stageInteraction} from './space-interactions.js';
 import {rowFor} from './space-intent.js';
 import {obstacle,coverage} from './space-coverage.js';
 import {aspect} from './format.js';
@@ -80,15 +81,22 @@ function direction(scene,a,objects,byId){
  const from=enter?'door':start&&target&&start!==target?start:null;
  return {target,from,speed:/跑|冲|奔/.test(text)?2:/快步|急步/.test(text)?1.52:1.18}
 }
-function prepareRoutes(s,scene,objects,cast,blocks,notes,byId){
+export function accessibleMarks(shell,blocks,radius){
+ const nav=reachable(shell,blocks,[],radius);
+ return mark=>nav.valid(mark)&&nav.queue.some(p=>distance(p,mark)<.36&&segment(p,mark,nav.valid))
+}
+function prepareRoutes(s,scene,objects,cast,roomBlocks,notes,byId,interaction){
+ const reservedBlocks=interaction?.a?roomBlocks.concat(interaction.swept):roomBlocks;
  const {w,d}=s.shell,occupied=[],starts=[],ends=[],jobs=[];
  const commands=cast.map((a,i)=>({a,i,...direction(scene,a,objects,byId)}));
  commands.sort((a,b)=>Number(!!a.from)-Number(!!b.from)||Number(!!b.target)-Number(!!a.target));
  const moving=commands.filter(c=>c.from);
  const endpoint=(p,used)=>used.every(q=>distance(p,q)>.84);
  for(const {a,i,target,from,speed} of commands){
+  const blocks=interaction?.a===a?roomBlocks:reservedBlocks;
   const radius=breadth(a)/2+.09;
-  let nav=reachable(s.shell,blocks,occupied,radius);
+  const reserved=interaction?.a&&interaction.a!==a?occupied.concat([interaction.path]):occupied;
+  let nav=reachable(s.shell,blocks,reserved,radius);
   const entrance=nav.start;
   const nearWindow={x:-w/2+.64,z:0};
   const locate=o=>o==='door'?entrance:o==='window'?nearWindow:o;
@@ -102,7 +110,7 @@ function prepareRoutes(s,scene,objects,cast,blocks,notes,byId){
    if(!start)throw Error(a.name+' 没有可用的起步位置，请腾出入口');
    if(distance(start,source)>2.2)notes.push(a.name+' · 起点附近陈设过密，请复核');
    starts.push(start);
-   nav=reachable(s.shell,blocks,occupied,radius,{x:start.x,z:start.z})
+   nav=reachable(s.shell,blocks,reserved,radius,{x:start.x,z:start.z})
   }
   const focus=locate(target),landmark=typeof target==='string';
   const pref=landmark?focus:{x:(i%3-((Math.min(3,cast.length)-1)/2))*1.6,z:d/2-.94-Math.floor(i/3)*1.05};
@@ -116,6 +124,15 @@ function prepareRoutes(s,scene,objects,cast,blocks,notes,byId){
     if(!segment(p,focus,(q,t)=>blocks.every(b=>b.o===focus||b.gap(q)>.04||b.top<1.3||t>.85)))cost+=4
    }
    if(cost<best){best=cost;goal=p}
+  }
+  if(a===interaction?.a&&nav.valid(interaction.mark)){
+   let cost=.36;
+   for(const p of nav.queue){
+    const gap=distance(p,interaction.mark);
+    if(gap<cost&&segment(p,interaction.mark,nav.valid)){
+     goal={...interaction.mark,prev:gap<.01?p.prev:p};cost=gap
+    }
+   }
   }
   if(!goal)throw Error(a.name+' 到表演区不通，请扩大空间或调整组合');
   a.x=goal.x;a.z=goal.z;a.y=0;
@@ -138,7 +155,7 @@ function prepareRoutes(s,scene,objects,cast,blocks,notes,byId){
  }
  return routes
 }
-export function directSpace(s,scene,byId,notes,format){
+export function directSpace(s,scene,byId,notes,format,interaction){
  const cues=s.shell?prepareStates(s,scene,byId,notes):[];
  const objects=Object.values(s.items).filter(o=>!o.hide),cast=objects.filter(actor);
  const blocks=objects.filter(o=>rowFor(byId,o)).map(o=>obstacle(o,rowFor(byId,o)));
@@ -157,7 +174,7 @@ export function directSpace(s,scene,byId,notes,format){
   if(size&&!rowFor(byId,o))blocks.push(obstacle(o,{size}))
  }
  const ratio=aspect(format);
- const plans=s.shell?prepareRoutes(s,scene,objects,cast,blocks,notes,byId):corridor?passageRoutes(scene,cast,blocks,notes,reachable):schedule([],0);
+ const plans=s.shell?prepareRoutes(s,scene,objects,cast,blocks,notes,byId,interaction):corridor?passageRoutes(scene,cast,blocks,notes,reachable):schedule([],0);
  function stage(plan){
   for(const a of cast)delete a.keys;
   for(const {a,keys} of plan.tracks){
@@ -183,6 +200,8 @@ export function directSpace(s,scene,byId,notes,format){
     if(!best.inspection.wide.remaining)break
    }
   }
+  best.actions=[];
+  stageInteraction(best,interaction,scene,byId,ratio);
   placeStates(best,cues,scene.p);
   return best
  }).sort((a,b)=>a.score-b.score)

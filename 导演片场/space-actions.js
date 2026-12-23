@@ -86,7 +86,7 @@ export function prepareStates(s,scene,byId,notes){
 export function placeStates(option,cues,part){
  const {s,notes}=option;
  const labels=v=>typeof v==='boolean'?(v?'翻扣':'正面向上'):v==='open'?'打开':'闭合';
- option.actions=[];
+ option.actions??=[];
  for(const cue of cues){
   const {name,initial,changes}=cue;
   const o=Object.values(s.items).find(o=>o.asset&&!o.hide&&o.name===name);
