@@ -46,6 +46,15 @@ function separation(a,b){return (breadth(a)+breadth(b))/2+.16}
 function routeFor(job,reserved,limit,delay){
  const {path,a}=job;
  const safe=keys=>keys.at(-1).time<=limit&&reserved.every(r=>closest(keys,r.keys).min>=separation(a,r.a));
+ // An explicit wait belongs to the script. Never quietly swap the leader or shorten it.
+ if(job.wait!=null){
+  if(job.wait<0||job.wait>=limit-.04)return;
+  const speed=Math.max(job.speed,span(path)/(limit-job.wait-.04));
+  if(speed>2.6)return;
+  const keys=timed(path,speed,job.wait);
+  if(safe(keys))return {a,keys,wait:job.wait,detour:false};
+  return
+ }
  const speed=Math.max(job.speed,span(path)/(limit-.04));
  if(speed>2.6)return;
  // Prefer one purposeful pause over many short stop/start gestures.
@@ -99,7 +108,7 @@ function trial(order,limit,lead){
  for(const [i,job] of order.entries()){
   const delay=i?lead:0;
   let track=routeFor(job,tracks,limit,delay);
-  if(!track||track.wait>1.6){
+  if(job.wait==null&&(!track||track.wait>1.6)){
    const bypass=divert(job,tracks,limit,delay);
    if(bypass&&(!track||bypass.keys.at(-1).time+.4<track.keys.at(-1).time))track=bypass
   }
@@ -118,6 +127,10 @@ function trial(order,limit,lead){
 export function schedule(routes,limit){
  const jobs=routes.filter(j=>j.path.length>1);
  if(!jobs.length)return [trial([],limit,0)];
+ if(jobs.some(j=>j.wait!=null)){
+  const fixed=trial(jobs,limit,0);
+  return fixed?[fixed]:[]
+ }
  const results=[];
  for(let i=0;i<Math.min(jobs.length,4);i++){
   const order=[jobs[i],...jobs.filter(j=>j!==jobs[i])];

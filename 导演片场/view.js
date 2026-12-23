@@ -225,22 +225,30 @@ export function setup(canvas){
    else film(shot,dest,width,mode,ratio)
   }finally{update(restore,true);frameAt(restore,time)}
  }
- function isoView({w,d,h,paths},dest,width,ratio){
+ function isoView({w,d,h,paths,bays,bay,boardX,entry,exit,landing=0},dest,width,ratio){
   const c=new T.OrthographicCamera(-1,1,1,-1,.01,200);
-  const centre=v(0,h/2,0);
+  const centre=v(0,(h-(landing?1.3:0))/2,landing/2);
   c.position.copy(centre).add(v(30,19,30));c.lookAt(centre);c.updateMatrixWorld();
-  const extents=new T.Box3(v(-w/2,0,-d/2),v(w/2,h,d/2)).applyMatrix4(c.matrixWorldInverse);
+  const extents=new T.Box3(v(-w/2,landing?-1.6:0,-d/2),v(w/2,h,d/2+landing)).applyMatrix4(c.matrixWorldInverse);
   const span=Math.max(extents.max.y,extents.max.x/ratio)*1.045;
   c.top=span;c.bottom=-span;c.left=-span*ratio;c.right=span*ratio;c.updateProjectionMatrix();
   renderer.setClearColor(0x20242b);draw(dest,c,...dimensions(width,ratio));
   if(paths){
    const ctx=dest.getContext('2d'),unit=dest.width/900;
    ctx.save();ctx.lineJoin='round';ctx.lineCap='round';
+   const project=(x,y,z)=>{
+    const p=v(x,y,z).project(c);
+    return [(p.x+1)*dest.width/2,(1-p.y)*dest.height/2]
+   };
+   if(bays){
+    ctx.strokeStyle='#c6ffed9c';ctx.lineWidth=unit*1.6;ctx.setLineDash([6*unit,5*unit]);
+    for(const edge of [-.74,.74]){
+     ctx.beginPath();ctx.moveTo(...project(edge,.035,entry.z));ctx.lineTo(...project(edge,.035,exit.z));ctx.stroke()
+    }
+    ctx.setLineDash([])
+   }
    for(const {keys,color} of paths){
-    const line=keys.filter(k=>k.action!=='hold').map(k=>{
-     const p=v(k.x,.04,k.z).project(c);
-     return [(p.x+1)*dest.width/2,(1-p.y)*dest.height/2]
-    });
+    const line=keys.filter((k,i)=>!i||k.x!==keys[i-1].x||k.z!==keys[i-1].z).map(k=>project(k.x,.04,k.z));
     if(line.length<2)continue;
     const [x,y]=line.at(-1),[a,b]=line.at(-2),angle=Math.atan2(y-b,x-a);
     ctx.beginPath();ctx.moveTo(...line[0]);
@@ -251,6 +259,20 @@ export function setup(canvas){
     ctx.strokeStyle='#121924bf';ctx.lineWidth=5.5*unit;ctx.stroke();
     ctx.strokeStyle=color;ctx.lineWidth=2.8*unit;ctx.stroke();
     ctx.beginPath();ctx.arc(...line[0],4*unit,0,2*Math.PI);ctx.fillStyle=color;ctx.fill()
+   }
+   if(bays){
+    const label=([x,y],title,dy)=>{
+     ctx.font='600 '+14*unit+'px "Microsoft YaHei",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+     const width=ctx.measureText(title).width+20*unit;
+     const cx=Math.max(width/2+4,Math.min(dest.width-width/2-4,x)),cy=Math.max(18*unit,Math.min(dest.height-18*unit,y+dy*unit));
+     ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(cx,cy);ctx.lineWidth=1.6*unit;ctx.strokeStyle='#ffd36c';ctx.stroke();
+     ctx.fillStyle='#ffd36c';ctx.beginPath();ctx.arc(x,y,3.4*unit,0,Math.PI*2);ctx.fill();
+     ctx.fillStyle='#15171ee6';ctx.beginPath();ctx.roundRect(cx-width/2,cy-14*unit,width,28*unit,5*unit);ctx.fill();
+     ctx.fillStyle='#ffdb85';ctx.fillText(title,cx,cy)
+    };
+    label(project(boardX,1.81,bays[bay].board),'公告栏 · '+bays[bay].label,-68);
+    label(project(entry.x,.04,entry.z),'楼梯口',44);
+    label(project(exit.x,.04,exit.z),'走廊尽头',48)
    }
    ctx.restore()
   }
