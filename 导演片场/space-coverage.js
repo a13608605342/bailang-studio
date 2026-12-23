@@ -16,7 +16,7 @@ export function obstacle(o,row){
  const [w,h,d]=row.size.map(v=>v*o.size);
  const c=Math.cos(o.yaw*rad),s=Math.sin(o.yaw*rad);
  const local=p=>[(p.x-o.x)*c-(p.z-o.z)*s,(p.x-o.x)*s+(p.z-o.z)*c,p.y-o.y];
- return {o,top:h+o.y,span:Math.max(w,d),gap(p){
+ return {o,w,d,top:h+o.y,span:Math.max(w,d),gap(p){
   const [x,z]=local(p);
   return Math.hypot(Math.max(0,Math.abs(x)-w/2),Math.max(0,Math.abs(z)-d/2))
  },blocks(a,b){
@@ -155,9 +155,28 @@ function passageMaster(cast,blocks,ratio,from,sec){
  }
  return {shot:best.shot,remaining:best.remaining,initial,samples:ticks.length}
 }
+// Shared by inserts and moving props. Query in the object's local frame so
+// rotation, thin objects on a support and changes of model height are respected.
+export function objectFrame(cam,volume,pose,people,blocks,ratio){
+ const {o,w,d}=volume;
+ const angle=pose.yaw*rad,sn=Math.sin(angle),cs=Math.cos(angle);
+ const h=(volume.frameTop??volume.top)-o.y;
+ let lost=0,out=0,extent=0,total=0;
+ for(const u of [-.42,0,.42])for(const v of [-.42,0,.42])for(const y of [.12,.5,.94]){
+  const p={x:pose.x+u*w*cs+v*d*sn,z:pose.z+v*d*cs-u*w*sn,y:pose.y+h*y};
+  const edge=gate(cam,p,ratio);
+  extent=Math.max(extent,edge);
+  if(edge>1)out++;
+  if(hidden(cam,p,o,people,blocks))lost++;
+  total++
+ }
+ return {extent,blocked:lost/total,cropped:out/total}
+}
+
 function anglesFor(target,other,blocks,ticks,shell,ratio,mm,radius,focus){
  const {w,d}=shell,person=actor(target),options=[];
  const base=person?target.yaw:0;
+ const volume=!person&&blocks.find(b=>b.o===target);
  const p={x:target.x,y:focus,z:target.z};
  for(const delta of [25,-25,36,-36,16,-16,0,52,-52,74,-74,94,-94,120,-120,150,-150,180]){
   const angle=wrap(base+delta);
@@ -170,6 +189,14 @@ function anglesFor(target,other,blocks,ticks,shell,ratio,mm,radius,focus){
   if(cameraInFurniture(cam,blocks,target))continue;
   if(ticks.some(({poses})=>hidden(cam,p,target,poses,blocks)))continue;
   if(person&&gate(cam,{...p,y:stature(target)},ratio)>.93)continue;
+  if(volume){
+   const frames=ticks.map(({time,poses})=>objectFrame(cam,volume,sample(target,time),poses,blocks,ratio));
+   const edge=Math.max(...frames.map(f=>f.extent));
+   const lost=Math.max(...frames.map(f=>f.blocked));
+   if(edge>.92)cam.mm=Math.max(18,Math.floor(mm*.92/edge));
+   if(lost>.25||edge*cam.mm/mm>1)continue;
+   cost+=lost*400+(mm-cam.mm)*.4
+  }
   if(other){
    const axis=xy(target,other),v=xy(target,cam);
    const facing=dot(axis,v)/(Math.hypot(axis.x,axis.z)*radius||1);
@@ -180,6 +207,52 @@ function anglesFor(target,other,blocks,ticks,shell,ratio,mm,radius,focus){
  }
  return options.sort((a,b)=>a.cost-b.cost)
 }
+// Compose the entire interaction from one angle, including the first and last grip.
+export function interactionView(s,a,o,keys,propKeys,byId,ratio,start){
+ const {w,d,h}=s.shell;
+ const others=Object.values(s.items).filter(b=>!b.hide&&b!==a&&b!==o);
+ const blocks=others.flatMap(p=>{
+  const row=byId.get(p.asset?.id||'builtin_'+p.kind);
+  return row?[obstacle(p,row)]:[]
+ });
+ const row=byId.get(o.asset?.id||'builtin_'+o.kind),volume=obstacle(o,row),height=row.size[1]*o.size;
+ const times=[start,propKeys[1].time,(propKeys[1].time+propKeys[2].time)/2,propKeys[2].time,keys.at(-1).time];
+ const marks=times.map(t=>{
+  const p=sample({...a,keys},t),q=sample({...o,keys:propKeys},t);
+  const poses=others.filter(actor).map(b=>({...sample(b,t),a:b}));
+  const back={x:q.x-.42*Math.sin(o.yaw*rad)*row.size[2]*o.size,y:height*.92,z:q.z-.42*Math.cos(o.yaw*rad)*row.size[2]*o.size};
+  return {p,q,poses,back}
+ });
+ const {p,q}=marks[2],x=(p.x+q.x)/2,z=(p.z+q.z)/2;
+ const axis=xy(p,q);
+ let best;
+ for(let angle=0;angle<360;angle+=15)for(const r of [1.9,2.4,3.1,3.8])for(const y of [1.34,1.8,2.25]){
+  const cam={x:round(x+r*Math.sin(angle*rad)),z:round(z+r*Math.cos(angle*rad)),y,mm:18};
+  if(Math.abs(cam.x)>w/2-.1||Math.abs(cam.z)>d/2-.1||y>h-.12||cameraInFurniture(cam,blocks,o))continue;
+  pointAt(cam,x,1.03,z);
+  let margin=0,blocked=false,occlusion=0;
+  for(const {p,q,poses,back} of marks){
+   const head={...p,y:face(a)};
+   if(hidden(cam,head,a,poses,blocks)||hidden(cam,back,o,[...poses,{...p,a}],blocks)||
+     hidden(cam,{...q,y:height*.62},o,[...poses,{...p,a}],blocks)){blocked=true;break}
+   const view=objectFrame(cam,volume,q,[...poses,{...p,a}],blocks,ratio);
+   if(view.blocked>.25){blocked=true;break}
+   margin=Math.max(margin,view.extent);
+   occlusion+=view.blocked*12+view.cropped*20;
+   if(hidden(cam,{...p,y:.8},a,poses,blocks))occlusion+=3;
+   for(const b of poses)if(gate(cam,{...b,y:face(b.a)},ratio)<1.22&&dot(xy(cam,b),xy(b,p))>0)occlusion+=2;
+   for(const pt of [{...p,y:stature(a)},back,{...q,y:.18},{...p,y:.76}])margin=Math.max(margin,gate(cam,pt,ratio))
+  }
+  if(blocked||margin>.96)continue;
+  cam.mm=Math.max(18,Math.min(55,Math.floor(18*.84/margin)));
+  const side=Math.abs(dot(axis,xy(p,cam)))/(Math.hypot(axis.x,axis.z)*r||1);
+  const front=dot(axis,xy(p,cam))/(Math.hypot(axis.x,axis.z)*r||1);
+  const cost=occlusion+side*1.7+Math.max(0,-front)*2+Math.abs(cam.mm-28)*.018+Math.abs(y-1.55)*.28;
+  if(!best||cost<best.cost)best={cam,cost}
+ }
+ return best?.cam
+}
+
 function cameraInFurniture(cam,blocks,target){
  return blocks.some(b=>b.o!==target&&b.o.y<cam.y&&b.top>cam.y-.16&&b.gap(cam)<.12)
 }

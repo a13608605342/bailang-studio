@@ -91,15 +91,15 @@ function actor(p,female,sit){
   piece.position.lerpVectors(a,b,.5);piece.quaternion.setFromUnitVectors(up,axis.normalize())
  }
  const hipPoint=v(),ankle=v(),shoulder=v();
- p.pose=({seated:q,phase,stride,running,arm})=>{
+ p.pose=({seated:q,phase,stride,running,arm,reach=0,sideStep=0})=>{
   const sway=Math.sin(phase)*stride,hop=stride*Math.sin(phase)**2;
   const hip=.93-.37*q+q*.45*(1/p.scale.y-1)+(running?.06:.025)*hop-.035*stride;
-  upper.position.y=hip;upper.rotation.x=(running?.15:.04)*stride+.11*Math.sin(q*Math.PI);
+  upper.position.y=hip;upper.rotation.x=(running?.15:.04)*stride+.11*Math.sin(q*Math.PI)+.17*reach;
   for(const {s,thigh,knee,shin,shoe,sleeve,elbow,wrist,hand} of sides){
    const step=s*sway,lift=Math.max(0,s*Math.cos(phase))*stride;
    const footZ=(1-q)*(.066*s*(1-stride)+step*(running?.36:.265))+q*.43;
    const footY=.1+lift*(running?.23:.105);
-   hipPoint.set(s*.085,hip,0);ankle.set(.125*s,footY,footZ);
+   hipPoint.set(s*.085,hip,0);ankle.set(.125*s+.065*sideStep,footY+.06*Math.max(0,s*sideStep),footZ);
    const bend=Math.sqrt(Math.max(.0016,.426**2-((hip-footY)**2+footZ**2)/4));
    const scale=bend/Math.hypot(hip-footY,footZ);
    knee.position.set(.115*s,(hip+footY)/2+footZ*scale,footZ/2+(hip-footY)*scale);
@@ -107,8 +107,9 @@ function actor(p,female,sit){
    shoe.position.set(.125*s,footY-.05,footZ+.049);
    const raised=s<0?arm:0;
    const swing=-step*(running?.92:.52);
-   const angle=-.16+q*.38+swing+raised*1.52;
-   const fore=.49+q*.58+swing+raised*1.69+(running?.64:.16)*stride;
+   const grip=s<0?reach:0;
+   const angle=-.16+q*.38+swing+raised*1.52+grip*.37;
+   const fore=.49+q*.58+swing+raised*1.69+(running?.64:.16)*stride+grip*.44;
    shoulder.set(.186*s,hip+.45,.45*Math.sin(upper.rotation.x));
    elbow.position.set(s*(.236+.12*raised),shoulder.y-.25*Math.cos(angle),shoulder.z+.25*Math.sin(angle));
    hand.position.set(s*(.186+.2*raised),elbow.position.y-.303*Math.cos(fore),elbow.position.z+.303*Math.sin(fore));

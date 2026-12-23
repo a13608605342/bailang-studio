@@ -178,6 +178,11 @@ export function decode(text){
    const {stage,name,edge,time}=r.takeFrom;
    check(p.version>=13&&typeof stage==='string'&&/^[\w-]{1,80}$/.test(stage)&&stage!==r.uid&&validName(name)&&['start','end'].includes(edge));
    scene.takeFrom={stage,name,edge,time:number(time,0,720)}
+   if(r.takeFrom.item!==undefined){
+    const {origin,name}=r.takeFrom.item;
+    check(edge==='end'&&typeof origin==='string'&&/^[\w-]{1,80}$/.test(origin)&&validName(name));
+    scene.takeFrom.item={origin,name}
+   }
   }
   readSpace(p,r,scene);
   if(r.folder!==undefined){

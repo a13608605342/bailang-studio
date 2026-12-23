@@ -142,7 +142,7 @@ export function createKeyTools({get,displayName,choose,change,seek,play,time,spa
    const b=document.createElement('button');b.type='button';b.textContent=text;b.disabled=disabled;b.setAttribute('role','menuitem');
    b.onclick=()=>{close();fn()};parent.append(b);return b
   }
-  const descriptions={glide:'起步和结束时减速',spin:'按起止朝向旋转，朝向相同时旋转一周',slide:'按两帧的位置和朝向平移',walk:'沿路径行走',run:'沿路径跑步',turn:'转向末帧朝向，朝向相同时旋转一周',sit:'坐下，结束后保持坐姿',rise:'起身，结束后保持站姿',hand:'抬手后放下',hold:'保持首帧，抵达末帧时切换'};
+  const descriptions={glide:'起步和结束时减速',spin:'按起止朝向旋转，朝向相同时旋转一周',slide:'按两帧的位置和朝向平移',walk:'沿路径行走',run:'沿路径跑步',turn:'转向末帧朝向，朝向相同时旋转一周',sit:'坐下，结束后保持坐姿',rise:'起身，结束后保持站姿',hand:'抬手后放下',pull:'伸手、侧移再收手，物件沿独立的道具关键帧移动',hold:'保持首帧，抵达末帧时切换'};
   for(const [kind,label] of Object.entries(actionNames(target()))){
    const b=button(grid,label,()=>apply(kind),!!problem);b.dataset.template=kind;
    b.classList.toggle('on',!problem&&chosen[0].action===kind);b.title=descriptions[kind]

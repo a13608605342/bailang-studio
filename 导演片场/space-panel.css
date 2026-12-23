@@ -55,6 +55,11 @@
 #spaces [data-action-time]{display:flex;width:100%;margin-top:6px;justify-content:space-between}
 #spaces [data-action-time] small{font:12px Consolas,monospace;color:var(--gold)}
 #spaces .spaceRehearse{margin-bottom:17px;padding:10px 11px}
+#spaces .motionControls{border-left:2px solid var(--gold)}
+#spaces .motionControls p{margin:7px 0;color:#e3e7ed;font-size:12px;line-height:1.6}
+#spaces .motionControls label{margin-bottom:7px}
+#spaces #spaceCarry{color:var(--gold);margin-left:8px}
+#spaces #spaceCarry[hidden]{display:none}
 #spaces .spacePasses{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px}
 #spaces .spacePasses button{background:#343842;height:28px;flex:auto;font-size:12px;max-width:100%;overflow:hidden}
 #spaces .spaceRehearse [aria-pressed="true"]{color:#ffdb91;background:#4a402a;box-shadow:inset 0 0 0 1px #836836}

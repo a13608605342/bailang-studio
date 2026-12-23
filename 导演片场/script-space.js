@@ -10,7 +10,8 @@ import {uuid,identify} from './cuts.js';
 import {startFromSet} from './continuity.js';
 import {castActors,timeLight} from './staging.js';
 import {dressProps} from './space-actions.js';
-import {directSpace} from './space-direct.js';
+import {directSpace,accessibleMarks} from './space-direct.js';
+import {canPerform,matches,interactionPlan,rememberInteraction} from './space-interactions.js';
 
 const k=rules.furnishingScale,rad=Math.PI/180;
 const clean=n=>n.replace(/[<>&"\u0000-\u001f]/g,'').trim().slice(0,28);
@@ -18,7 +19,7 @@ const atom=(row,o={})=>({...(row.kind?{kind:row.kind}:{kind:'atom',asset:row.ref
 function standing(row){
  return row.placement.allowed.includes('floor')&&(row.category!=='prop'||!row.placement.allowed.includes('table')||/包/.test(row.name))
 }
-function ground(site,byId,notes){
+function ground(site,byId,notes,casting){
  const demand=new Map(),groups=[],counts=new Map();
  for(const scene of site.scenes)for(const [id,w] of scene.wants){
   const prior=demand.get(id);
@@ -49,8 +50,18 @@ function ground(site,byId,notes){
  if(groups.length>20||groups.reduce((n,g)=>n+g.items.length,0)>46)throw Error('布景超过单场容量，请减少组合或拆分场次');
  const row=o=>rowFor(byId,o);
  const size=roomSize(groups,site.use,.36,site.door,row);
- const shape=(o,type,gap)=>footprintBox(o,type,gap,row(o));
+ // Keep the operator's step alongside a moving object inside the room, even before a take is selected.
+ const jobs=site.scenes.map(t=>t.interaction).filter(c=>c?.assetId&&!c.carry);
+ const shape=(o,type,gap)=>{
+  const asset=row(o),b=footprintBox(o,type,gap,asset);
+  if(type!=='reserve'||!jobs.some(c=>matches(c,asset)))return b;
+  const depth=asset.size[2]*o.size;
+  const extra=Math.max(0,depth*.94+1.22-b.d);
+  return box(b.x-extra/2*Math.sin(o.yaw*rad),b.z-extra/2*Math.cos(o.yaw*rad),b.w,b.d+extra,o.yaw,type)
+ };
+ const checks=jobs.filter(c=>c.actor&&casting.has(c.actor)&&!(c.length<.1||c.length>1.5)).map(cue=>({cue,actor:scaleDefaults(casting.get(cue.actor))}));
  const people=Math.max(...site.scenes.map(s=>s.p.people.length));
+ let fallback;
  for(let i=0;i<=6;i++){
   const w=+(size.w+i*.7+site.extra).toFixed(1),d=+(size.d+i*.6+site.extra+Math.max(0,Math.ceil((people-3)/4))*.8).toFixed(1);
   if(w>18||d>18)break;
@@ -59,10 +70,21 @@ function ground(site,byId,notes){
   const blocked=[box(sign*(w/2-1),-d/2+.75,1.4,1.5),box(sign*(w/2-.59),0,1,d),
    box(0,d/2-.84,Math.min(w-2,Math.max(1.8,people*.83)),1.22)];
   try{
-   const placed=solve(groups,shell,blocked,shape,.36).flatMap(r=>r.placed);
+   // Bound the search. If a locked group prevents an action, retain the
+   // best ordinary layout and report the exact obstruction in that take.
+   let attempts=0;
+   const accept=checks.length?groups=>{
+    const placed=groups.flatMap(r=>r.placed);
+    fallback??={shell,placed};
+    if(++attempts>8)return null;
+    return canPerform(shell,placed,byId,checks,accessibleMarks)
+   }:null;
+   const placed=solve(groups,shell,blocked,shape,.36,accept).flatMap(r=>r.placed);
    return {shell,placed}
-  }catch(e){if(i===6)throw e}
+  }catch(e){if(i===6&&!fallback)throw e}
+  if(fallback&&i>=2)break
  }
+ if(fallback)return fallback;
  throw Error('布景超出可用空间，请减少或旋转组合')
 }
 function mount(need,objects,lookup,slots,key){
@@ -127,9 +149,18 @@ function populate(s,scene,base,byId,notes,slots){
 export function generateSite(plan,site){
  const {byId,project}=plan;
  const common=[...site.notes];
- const base=site.template||site.fixed?null:ground(site,byId,common);
+ const base=site.template||site.fixed?null:ground(site,byId,common,plan.casting);
  const preset=site.template?site.preset:locationOf('neutral');
  const templateOrigins=new Map(),slots=new Map(),finishes=new Map();
+ const history=[];
+ if(base&&site.scenes.some(t=>t.interaction)){
+  const jobs=site.scenes.map(t=>t.interaction).filter(c=>c?.assetId);
+  const targets=base.placed.filter(o=>jobs.some(c=>matches(c,rowFor(byId,o)))).sort((a,b)=>a.x-b.x||a.z-b.z);
+  for(const name of new Set(targets.map(o=>o.name))){
+   const same=targets.filter(o=>o.name===name);
+   if(same.length>1)same.forEach((o,i)=>o.name=o.name.slice(0,24)+' '+(i+1))
+  }
+ }
  return site.scenes.map(scene=>{
   const {p,n}=scene,notes=[...common,...scene.notes];
   if(site.fixed){
@@ -171,9 +202,13 @@ export function generateSite(plan,site){
   timeLight(s,{when:p.when,info:true});
   populate(s,scene,base,byId,notes,slots);
   if(base)dressProps(s,scene,byId,finishes);
-  const options=directSpace(s,scene,byId,notes,project.story.brief?.ratio);
+  const interaction=base?interactionPlan(s,scene,byId,history,notes,accessibleMarks):null;
+  if(!base&&scene.interaction)notes.push('请在片场核对预置物件和动作');
+  const options=directSpace(s,scene,byId,notes,project.story.brief?.ratio,interaction);
   const best=options.find(t=>t.first===scene.priority)||options[0];
-  return {...best,n,scene,options}
+  const take={...best,n,scene,options};
+  rememberInteraction(take,history);
+  return take
  })
 }
 export function acceptSpaces(plan){
@@ -187,6 +222,9 @@ export function acceptSpaces(plan){
  project.active=project.scenes.length;project.version=Math.max(13,project.version);
  for(const {s,n} of added){
   const p=project.story.parts[n-1];
+  if(s.takeFrom?.item&&!added.some(t=>t.s.uid===s.takeFrom.stage&&t.s.site===s.site)){
+   throw Error('沿用的物件来源已取消，请重新预览')
+  }
   if(p.link||p.site!==s.site)throw Error('场次已变化，请重新预览');
   delete p.drafts;p.link=s.uid;p.bindings=[];
   const items=Object.entries(s.items).filter(([,o])=>!o.hide);

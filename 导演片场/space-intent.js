@@ -1,3 +1,4 @@
+import {interactionCue,matches} from './space-interactions.js';
 import library from './layouts.json' with {type:'json'};
 import {dialogue,breakdown} from './script-data.js';
 import {identify} from './cuts.js';
@@ -10,10 +11,11 @@ const profiles=[
  [/办公室|值班室|工作室|警署|派出所|编辑部|总裁办|调度室|书房/,'office','office'],
  [/卧房|卧室|客房|酒店房|出租屋|卧铺/,'bedroom_set','home'],
  [/厨房|后厨|料理间/,'kitchen_run','home'],
+ [/咖啡|茶馆|茶室/,'reception','home',['dining_set']],
  [/餐厅|餐馆|饭厅|饭馆|食堂/,'dining_set','home'],
  [/教室|课室|课堂/,'classroom','public'],
  [/古代|王府|宫殿|书斋|古宅|府邸|宗门|古风/,'ancient_study','public'],
- [/客厅|起居室|公寓|会客|接待室|休息室|等候室|大堂|咖啡/,'reception','home']
+ [/客厅|起居室|公寓|会客|接待室|休息室|等候室|大堂/,'reception','home']
 ];
 // The built-in primitives have no GLB revision. Keep their native kinds in the saved take.
 export const primitives=[
@@ -106,11 +108,15 @@ export function planScript(original,rows){
   const outside=p.space==='外'||(!p.space&&(template?.tags.includes('外景')||/户外|露天|街道|街头|广场|公园/.test(title)));
   site.sets=(project.sets||[]).filter(s=>s.site===site.id);
   const existing=story.parts.some(q=>q.site===site.id&&q.link);
+  for(const scene of scenes)scene.interaction=interactionCue(scene);
+  const jobs=scenes.map(t=>t.interaction).filter(c=>c?.assetId);
+  const byWindow=jobs.some(c=>c.window);
   const profile=profiles.find(([re])=>re.test(title));
   const actions=scenes.flatMap(s=>s.lines.map(l=>l.text)).join(' ');
   site.use=profile?.[2]||'public';
   site.door=/右侧入口|门在右|右边的门|右侧的门/.test(actions)?'right':'left';
   site.window=!/无窗|没有窗|不透光的密室/.test(actions);
+  if(byWindow&&site.window&&!/左侧入口|门在左|左边的门|左侧的门/.test(actions))site.door='right';
   site.preset=match.index;
   site.fixed=site.sets.length===1?site.sets[0]:null;
   site.notes=[];
@@ -124,14 +130,20 @@ export function planScript(original,rows){
    site.notes.push('外景未命中，暂用街道参考，需核对场地')
   }
   site.groups=[];
-  if(profile&&!outside&&!library.groups.some(g=>g.id==='cluster_'+profile[1])){
-   site.notes.push('此模型库没有相应的家具组合，请核对单件或手动选景');
-  }else if(profile&&!outside){
-   const id='cluster_'+profile[1],g=library.groups.find(g=>g.id===id);
+  if(profile&&!outside){
+   // Choose among plausible layouts for this location using requested objects
+   // and the affordances required by the action, before adding loose items.
+   const allowed=[profile[1],...profile[3]||[]].map(id=>'cluster_'+id);
    const wanted=new Set(scenes.flatMap(s=>[...s.wants.keys()]));
-   const score=v=>v.items.reduce((sum,o)=>sum+(wanted.has(o.id)?1:-.4),0);
-   const v=g.variants.reduce((a,b)=>score(a)>=score(b)?a:b);
-   site.groups.push({id,variant:v.v,zone:/dining|meeting/.test(id)?'center':'back',yaw:0})
+   const candidates=library.groups.filter(g=>allowed.includes(g.id)).flatMap(g=>g.variants.map(v=>{
+    const activity=jobs.filter(cue=>v.items.some(o=>matches(cue,byId.get(o.id))));
+    const score=v.items.reduce((sum,o)=>sum+(wanted.has(o.id)?1:-.4),0)+activity.length*5-(g.id===allowed[0]?0:3);
+    return {id:g.id,v,score,beside:site.window&&activity.some(c=>c.window)}
+   }));
+   if(candidates.length){
+    const {id,v,beside}=candidates.sort((a,b)=>b.score-a.score)[0];
+    site.groups.push({id,variant:v.v,zone:beside?'left':/dining|meeting/.test(id)?'center':'back',yaw:beside?90:0})
+   }else site.notes.push('此模型库没有相应的家具组合，请核对单件或手动选景')
   }
   site.selected=!site.notes.length||!!site.fixed;
   site.active=0
