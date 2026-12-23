@@ -1,4 +1,6 @@
 import {openSpaces} from './space-panel.js';
+import {openReflow} from './space-reflow-panel.js';
+import {revisionPending} from './space-record.js';
 import {bindLogo,openLogs} from './diagnostics.js';
 import {continuation,validateNewTake,startFromSet} from './continuity.js';
 import {siteControl} from './site-control.js';
@@ -162,7 +164,7 @@ export function preproduction({get,save,toast,applySpaces,previewSpace,append,ac
   if(planned){
    if(!fresh){
     if(!confirm('将复制所选布景并按 '+planned+' 个草稿镜头建立新机位，原片场和原机位保留。继续？'))return;
-    s=structuredClone(s);delete s.uid;delete s.folder;for(const obj of Object.values(s.items))delete obj.uid;
+    s=structuredClone(s);delete s.uid;delete s.folder;delete s.rehearsal;for(const obj of Object.values(s.items))delete obj.uid;
     s.name=s.name.slice(0,22)+' · '+n(get().scenes.length);fresh=true
    }
    stageDrafts(s,p,aspect(story().brief?.ratio))
@@ -191,7 +193,8 @@ export function preproduction({get,save,toast,applySpaces,previewSpace,append,ac
   const raw=s&&Number(s.shots.reduce((a,b)=>a+b.sec,0).toFixed(2));
   if(s)return '<div class="setThumb"><canvas id="linkedFrame" aria-label="当前片场首镜"></canvas><div><b>'+esc(s.name)+'</b><small>'+s.shots.length+' 镜 · '+(raw===cutLength(s)?raw+' 秒':'剪辑 '+cutLength(s)+' 秒<br>表演 '+raw+' 秒')+'</small></div></div>'+
    (s.takeFrom?'<small class="fitHint">'+(s.takeFrom.item?'仅「'+esc(s.takeFrom.item.name)+'」':'')+'续自 '+esc(s.takeFrom.name)+' · '+(s.takeFrom.edge==='start'?'开场':'收场')+' '+s.takeFrom.time+' 秒 · 独立副本</small>':'')+
-   '<div id="takeProps">'+propSummary(p,s)+'</div><div class="preLine">'+btn('editBoard','编排分镜','film')+btn('editStage','进入片场','right','primary')+'</div>'+btn('detach','解除关联','','subtle');
+   '<div id="takeProps">'+propSummary(p,s)+'</div><div class="preLine">'+btn('editBoard','编排分镜','film')+btn('editStage','进入片场','right','primary')+'</div>'+
+   (s.shell||s.template==='hall'?btn('reflowStage',revisionPending(p,s)?'动作有修改 · 局部重排':'局部重排','edit'):'')+btn('detach','解除关联','','subtle');
   const match=sceneMatch(p.place),loc=locationOf(p.suggested)>=0?locationOf(p.suggested):match.index,free=get().scenes.map((s,i)=>({s,i})).filter(({s})=>!s.uid||!parts().some(a=>a.link===s.uid));
   const likely=free.find(({s})=>s.name===p.place)||(match.kind==='exact'&&free.find(({s})=>s.location===loc));
   const same=parts().filter(q=>q!==p&&q.site&&q.site===p.site&&linked(q));
@@ -219,6 +222,12 @@ export function preproduction({get,save,toast,applySpaces,previewSpace,append,ac
     enter(s,0);openProp(b.dataset.takeItem)
    };
    $('editBoard').onclick=()=>goto('boards');$('editStage').onclick=()=>enter(s,s.at);
+   if($('reflowStage'))$('reflowStage').onclick=()=>{
+    persist();
+    openReflow({get,p,preview:previewSpace,apply(next){
+     replaceSet(s,next);enter(next,next.at);toast('已重排本场 · 可在片场撤销')
+    }}).catch(e=>toast(e.message))
+   };
    $('detach').onclick=()=>{identify(get());detachPart(p,s);persist();render();toast('已保留分镜草稿和原片场')};return
   }
   $('planBoard').onclick=()=>goto('boards');
@@ -350,6 +359,11 @@ export function preproduction({get,save,toast,applySpaces,previewSpace,append,ac
   }
   if(!writing){
    wireLink(p);
+   if($('reflowStage')&&data.parts.every(row=>row.link)){
+    const top=$('buildSpaces');
+    top.hidden=false;top.textContent='局部重排';top.title='对比本场改动，保留手调的机位和动作';
+    top.onclick=()=>$('reflowStage').click()
+   }
    if(p.info){
     const box=root.querySelector('.screenplay');
     box.insertAdjacentHTML('beforebegin','<div class="preLine readActions">'+btn('reviseBody','修改正文','edit')+btn('saveRead','导出拆本稿','download')+'</div>');

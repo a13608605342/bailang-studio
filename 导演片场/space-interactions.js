@@ -203,7 +203,14 @@ export function stageInteraction(option,interaction,scene,byId,ratio){
  const draft=scene.p.drafts?.length;
  const index=draft?s.shots.findIndex(c=>c.beatId===beatId||c.beat?.includes(cue.part)):1;
  if(index<0||draft&&s.shots[index].sec<2.2)return fail('原分镜缺少足够的动作时间，保留原镜头');
- const time=shotStart(s,index),duration=draft?Math.min(3,s.shots[index].sec):3;
+ let time=shotStart(s,index),duration=draft?Math.min(3,s.shots[index].sec):3;
+ if(scene.retake){
+  const {shots,length}=scene.retake;
+  const slot=shots.findIndex(c=>c.target===o.name&&c.framing==='中景');
+  time=slot>=0?shotStart({shots},slot):Math.max(a.keys?.at(-1)?.time||0,shots.length>1?shots[0].sec:0);
+  duration=Math.min(3,slot>=0?shots[slot].sec:length-time);
+  if(duration<2.2)return fail('原时间线没有足够的动作时间，请先调整镜头时长')
+ }
  const from=round(time+.42),to=round(time+duration-.48);
  if((a.keys?.at(-1)?.time||0)>time)return fail('演员尚未到位，保留原动作');
  const keys=(a.keys||[key(a,0)]).map(k=>({...k}));

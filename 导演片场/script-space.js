@@ -11,6 +11,7 @@ import {startFromSet} from './continuity.js';
 import {castActors,timeLight} from './staging.js';
 import {dressProps} from './space-actions.js';
 import {directSpace,accessibleMarks} from './space-direct.js';
+import {initialRecord} from './space-record.js';
 import {canPerform,matches,interactionPlan,rememberInteraction} from './space-interactions.js';
 
 const k=rules.furnishingScale,rad=Math.PI/180;
@@ -238,5 +239,10 @@ export function acceptSpaces(plan){
   project.scenes.push(structuredClone(s))
  }
  identify(project);
- return {project:decode(JSON.stringify(project)),first:added[0].n-1,count:added.length}
+ const result=decode(JSON.stringify(project));
+ for(const {n,scene} of added){
+  const p=result.story.parts[n-1],s=result.scenes.find(t=>t.uid===p.link);
+  if(s.shell||s.template==='hall')s.rehearsal=initialRecord(s,p,plan.byId,scene.p.drafts?.length||s.setVersion)
+ }
+ return {project:result,first:added[0].n-1,count:added.length}
 }

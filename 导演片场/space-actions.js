@@ -47,6 +47,7 @@ export function prepareStates(s,scene,byId,notes){
  const cues=[];
  const objects=Object.values(s.items).filter(o=>!o.hide&&o.asset);
  for(const o of objects){
+  if(scene.retake?.held.has(o.uid))continue;
   const row=byId.get(o.asset.id);
   if(row?.category!=='prop')continue;
   const phone=row.role==='phone';

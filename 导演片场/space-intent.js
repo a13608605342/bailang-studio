@@ -86,6 +86,11 @@ function evidence(p,n,scan){
  }
  return {p,n,lines,wants,notes}
 }
+export function readDirections(p,rows){
+ const scene=evidence(p,1,dictionary(rows));
+ scene.interaction=interactionCue(scene);
+ return scene
+}
 export function planScript(original,rows){
  const project=structuredClone(original),story=project.story;
  if(!story?.source?.trim())throw Error('请先输入剧本，建议每场以场号、地点和时段开头');

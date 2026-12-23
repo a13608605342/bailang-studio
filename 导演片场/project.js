@@ -4,6 +4,7 @@ import {kinds} from './registry.js';
 import {readPlanning} from './cuts.js';
 import {readStory} from './script-data.js';
 import {readCamera} from './camera-motion.js';
+import {readRecord} from './space-record.js';
 import {readKeys,readMoves,isProp,actionNames} from './motion.js';
 import {catalog,locationOf,kitChoices} from './catalog.js';
 export const locations=catalog.map(t=>t.name);
@@ -185,6 +186,7 @@ export function decode(text){
    }
   }
   readSpace(p,r,scene);
+  if(r.rehearsal!==undefined){check(p.version>=13);scene.rehearsal=readRecord(r.rehearsal)}
   if(r.folder!==undefined){
    check(typeof r.folder==='string'&&/^S\d+_[^\\/:*?"<>|\x00-\x1f]+$/.test(r.folder)&&!/[. ]$/.test(r.folder));
    scene.folder=r.folder
