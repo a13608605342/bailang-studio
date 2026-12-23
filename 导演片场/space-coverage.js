@@ -1,3 +1,4 @@
+import {hall} from './landmarks.js';
 import {pointAt} from './project.js';
 import {round,sample,shotStart} from './motion.js';
 import {breadth,stature} from './scale.js';
@@ -106,6 +107,54 @@ export function wideView(shell,cast,blocks,ratio,sec){
  }
  return {shot:best.cam,initial:initial.blocked+initial.cropped,remaining:best.blocked+best.cropped,samples:ticks.length}
 }
+// Dolly along the open axis, following the rearmost actor. The camera moves
+// only at authored turns and starts/stops. Score the interpolated track too.
+function passageMaster(cast,blocks,ratio,from,sec){
+ const stop=round(from+sec-.01),ticks=samples(cast,from,from+sec);
+ const cues=new Set([from,stop]);
+ for(const o of cast)for(const k of o.keys||[])if(k.time>from&&k.time<stop)cues.add(k.time);
+ const knots=[...cues].sort((a,b)=>a-b).map(time=>({
+  time:round(time-from),z:cast.length?Math.max(...cast.map(a=>sample(a,time).z)):0
+ }));
+ let n=1;
+ const path=ticks.map(t=>{
+  const time=round(t.time-from);
+  while(n<knots.length-1&&knots[n].time<time)n++;
+  const a=knots[n-1],b=knots[n];
+  return {...t,z:a.z+(b.z-a.z)*(time-a.time)/(b.time-a.time)}
+ });
+ let best,initial;
+ const moving=knots.some(k=>Math.abs(k.z-knots[0].z)>.02);
+ for(const offset of [3.6,4.5,5.6,7])for(const x of [0,.8,-.8,1.52,-1.45])for(const y of [1.63,2.26,2.93]){
+  const rear=Math.max(...knots.map(k=>k.z))+offset-hall.d/2;
+  if(rear>hall.landing-.25||rear>0&&x<.22&&y<1.12+Math.min(1.6,rear*.56))continue;
+  const cam={x,y,z:offset,mm:28};
+  pointAt(cam,0,1,-.7);
+  let extent=0,blocked=0,margin=0;
+  for(const {poses,z} of path){
+   cam.z=z+offset;
+   if(cameraInFurniture(cam,blocks))blocked++;
+   for(const p of poses){
+    const h=stature(p.a),r=breadth(p.a)*.52;
+    const point=(u,side=0)=>({x:p.x+side*r,y:p.y+h*u,z:p.z});
+    if([point(.89),point(.68,-.7),point(.68,.7),point(.48),point(.22)].some(q=>hidden(cam,q,p.a,poses,blocks)))blocked++;
+    extent=Math.max(extent,gate(cam,point(1.03),ratio),gate(cam,point(-.035),ratio),
+     gate(cam,point(.7,-1),ratio),gate(cam,point(.7,1),ratio));
+    margin+=Math.abs(cam.z-p.z-4)/path.length
+   }
+  }
+  const mm=Math.max(18,Math.min(36,Math.floor(28*.87/(extent||1))));
+  const crop=extent*mm/28>.97?1:0;
+  const score=100*(blocked+crop)+margin+Math.abs(mm-28)*.08+Math.abs(x)*.18+Math.abs(y-1.9);
+  initial??=blocked+crop;
+  if(best&&best.score<=score)continue;
+  const frames=knots.map(k=>({...cam,z:round(k.z+offset),mm,time:k.time,ease:'linear'}));
+  const shot={name:moving?'走廊跟移':'走廊全景',framing:'全景',sec,...cam,mm,z:frames[0].z};
+  if(moving)shot.frames=frames;
+  best={score,shot,remaining:blocked+crop}
+ }
+ return {shot:best.shot,remaining:best.remaining,initial,samples:ticks.length}
+}
 function anglesFor(target,other,blocks,ticks,shell,ratio,mm,radius,focus){
  const {w,d}=shell,person=actor(target),options=[];
  const base=person?target.yaw:0;
@@ -115,6 +164,7 @@ function anglesFor(target,other,blocks,ticks,shell,ratio,mm,radius,focus){
   const cam={x:round(p.x+Math.sin(angle*rad)*radius),z:round(p.z+Math.cos(angle*rad)*radius),
    y:round(person?focus+.08:Math.min(2.35,focus+Math.min(.72,radius))),mm};
   if(cam.x<=-w/2+.1||cam.z<=-d/2+.1)continue;
+  if(shell===hall&&(Math.abs(cam.x)>hall.walkWidth/2-.1||cam.z< -hall.walkDepth/2+.1))continue;
   pointAt(cam,p.x,p.y,p.z);
   let cost=person?Math.abs(Math.abs(delta)-28)+Math.max(0,Math.abs(delta)-65)*4:Math.abs(delta-30);
   if(cameraInFurniture(cam,blocks,target))continue;
@@ -133,15 +183,24 @@ function anglesFor(target,other,blocks,ticks,shell,ratio,mm,radius,focus){
 function cameraInFurniture(cam,blocks,target){
  return blocks.some(b=>b.o!==target&&b.o.y<cam.y&&b.top>cam.y-.16&&b.gap(cam)<.12)
 }
-export function coverage(s,cast,blocks,ratio,end,notes,priorities=[]){
- const wide=wideView(s.shell,cast,blocks,ratio,Math.max(4,Math.ceil(end+.25)));
+export function coverage(s,cast,blocks,ratio,end,notes,priorities=[],passage=null){
+ const intro=passage?.intro||0;
+ const wide=passage?passageMaster(cast,blocks,ratio,intro,Math.max(4,Math.ceil(end-intro+.6))):wideView(s.shell,cast,blocks,ratio,Math.max(4,Math.ceil(end+.25)));
  s.shots=[wide.shot];
+ if(intro){
+  const opening={...wide.shot,name:'走廊对望',sec:2};
+  delete opening.frames;s.shots=[opening];
+  cast=cast.map(o=>({...o,...sample(o,0),keys:undefined}))
+ }
  if(wide.remaining)notes.push('全景有遮挡或出画，请拖动时间条复核');
  const actors=cast.slice(0,4),sets=[];
- let cut=wide.shot.sec;
+ let cut=s.shots[0].sec;
  for(const a of actors){
   const ticks=samples(cast,cut,cut+3);
-  const options=anglesFor(a,cast.find(o=>o!==a),blocks,ticks,s.shell,ratio,43,2.2,stature(a)*.82);
+  const lens=(mm,radius)=>anglesFor(a,cast.find(o=>o!==a),blocks,ticks,passage?hall:s.shell,ratio,mm,radius,stature(a)*.82);
+  const options=lens(43,2.2);
+  if(passage)for(const [mm,r] of [[32,1.65],[22,1.14]])options.push(...lens(mm,r).map(c=>({...c,cost:c.cost+(43-mm)*.48})));
+  options.sort((a,b)=>a.cost-b.cost);
   sets.push(options);
   if(options.length)cut+=3
  }
@@ -163,6 +222,10 @@ export function coverage(s,cast,blocks,ratio,end,notes,priorities=[]){
   if(Math.abs(choice.delta)>85)notes.push(a.name+' · 正面空间受限，请检查侧后取景');
   s.shots.push({...choice.cam,name:a.name.slice(0,22)+'中近景',target:a.name,framing:'近景',sec:3})
  });
+ if(intro){
+  s.shots[0].sec+=intro-cut;
+  s.shots.push(wide.shot)
+ }
  const small=blocks.filter(b=>b.o.y>.1&&b.top-b.o.y<.55);
  const detail=priorities.map(name=>small.find(b=>b.o.name===name)).find(Boolean)||small.find(b=>!/键盘/.test(b.o.name));
  if(detail){

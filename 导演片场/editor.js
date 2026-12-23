@@ -1,3 +1,4 @@
+import {templateBounds} from './landmarks.js';
 import {scaleDefaults,stature,breadth,rules,surface} from './scale.js';
 import {catalog as planCatalog} from './catalog.js';
 import {layoutDialog} from './layout-planner.js';
@@ -665,8 +666,8 @@ pre=preproduction({
   histories.length=next.scenes.length;
   project=next;switchScene(project.active)
  },
- previewSpace(s,i,canvas,ratio,t,paths,playing){
-  const shot=i<0?{preview:'iso',...s.shell,paths}:cameraAt(s,t,i);
+ previewSpace(s,i,canvas,ratio,t,paths,playing,bay){
+  const shot=i<0?{preview:'iso',...templateBounds(s),paths,bay}:cameraAt(s,t,i);
   view.plate(s,t,shot,canvas,playing?720:1100,'original',i<0?1.55:ratio,d,timeline.time,false)
  },
  replaceSet(original,next){

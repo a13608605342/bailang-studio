@@ -1,3 +1,5 @@
+import {hall} from './landmarks.js';
+import {passageRoutes} from './passage.js';
 import {prepareStates,placeStates} from './space-actions.js';
 import {rowFor} from './space-intent.js';
 import {obstacle,coverage} from './space-coverage.js';
@@ -149,8 +151,13 @@ export function directSpace(s,scene,byId,notes,format){
    if(variant)b.frameTop=Math.max(b.frameTop||b.top,b.o.y+variant.size[1]*b.o.size)
   }
  }
+ const corridor=!s.shell&&s.template==='hall';
+ if(corridor)for(const o of objects){
+  const size=hall.furniture[o.kind];
+  if(size&&!rowFor(byId,o))blocks.push(obstacle(o,{size}))
+ }
  const ratio=aspect(format);
- const plans=s.shell?prepareRoutes(s,scene,objects,cast,blocks,notes,byId):schedule([],0);
+ const plans=s.shell?prepareRoutes(s,scene,objects,cast,blocks,notes,byId):corridor?passageRoutes(scene,cast,blocks,notes,reachable):schedule([],0);
  function stage(plan){
   for(const a of cast)delete a.keys;
   for(const {a,keys} of plan.tracks){
@@ -158,7 +165,7 @@ export function directSpace(s,scene,byId,notes,format){
    keys.at(-1).yaw=a.yaw
   }
   const local=[...notes];
-  const inspection=directShot(s,scene,cast,blocks,ratio,plan.end,local,byId,cues);
+  const inspection=directShot(s,scene,cast,blocks,ratio,plan.end,local,byId,cues,corridor?plan:null);
   const timing=plan.tracks.map(({a,keys,wait,detour})=>({name:a.name,color:cast.indexOf(a),wait,detour,
    start:keys.find(k=>k.action==='walk'||k.action==='run')?.time||0,end:keys.at(-1).time}));
   return {s:structuredClone(s),notes:[...new Set(local)],timing,first:plan.first,
@@ -180,7 +187,7 @@ export function directSpace(s,scene,byId,notes,format){
   return best
  }).sort((a,b)=>a.score-b.score)
 }
-function directShot(s,scene,cast,blocks,ratio,end,notes,byId,cues){
+function directShot(s,scene,cast,blocks,ratio,end,notes,byId,cues,passage){
  const p=scene.p;
  let inspection;
  const priorities=[...scene.wants.values()].sort((a,b)=>{
@@ -188,7 +195,7 @@ function directShot(s,scene,cast,blocks,ratio,end,notes,byId,cues){
   return score(b)-score(a)
  }).map(w=>w.row.name);
  priorities.unshift(...cues.filter(c=>c.changes.length).map(c=>c.name));
- if(s.shell)inspection=coverage(s,cast,blocks,ratio,end,p.drafts?.length?[]:notes,priorities);
+ if(s.shell||passage)inspection=coverage(s,cast,blocks,ratio,end,p.drafts?.length?[]:notes,priorities,passage);
  else{
   // Retain only the template's establishing angle, never its sample cast or shot list.
   s.shots=[{...s.shots[0],name:'空间全景'}]
@@ -196,7 +203,7 @@ function directShot(s,scene,cast,blocks,ratio,end,notes,byId,cues){
  if(!p.drafts?.length){
   for(const shot of s.shots){
    const word=[...scene.wants.values()].find(w=>w.row.name===shot.target)?.word||shot.target;
-   const line=word?scene.lines.find(l=>l.text.includes(word)):scene.lines[0];
+   const line=word?scene.lines.find(l=>l.text.includes(word)):(shot.frames&&passage?.beat)||scene.lines[0];
    if(line){shot.beat=line.text;shot.beatId=p.lineIds[line.line-1]}
   }
  }else{

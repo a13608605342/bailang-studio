@@ -1,3 +1,4 @@
+import {hall} from './landmarks.js';
 import SAT from 'sat';
 import {library,rowFor} from './space-intent.js';
 import {box,footprintBox} from './space-geometry.js';
@@ -140,6 +141,8 @@ export function generateSite(plan,site){
   s.name=clean(p.place).slice(0,20)+' · '+String(n).padStart(2,'0');
   s.uid=uuid();s.site=site.id;s.sel='cam';
   if(site.template){
+   // Keep the old hall template intact when opening an existing project.
+   if(s.template==='hall')s.items['extra'+(++s.seq)]={kind:'hallStair',name:'楼梯间',size:1,x:0,y:0,z:(hall.d+hall.landing)/2,yaw:0};
    notes.push('沿用「'+catalog[preset].name+'」的空间和陈设');
    for(const [id,o] of Object.entries(s.items)){
     if(['lamp','a','b'].includes(o.kind))continue;

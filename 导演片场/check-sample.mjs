@@ -105,6 +105,14 @@ try {
   assert.deepEqual(check(reopened.project),ids);
   assert.deepEqual(errors,[]);
   console.log('PASS',web?'web':'offline',ref,'2 scenes, shared layout, prop isolation, save and reopen');
+  const {passageCase}=await import('./check-passage.mjs');
+  if(web){
+    await click('[data-page=script]');await click('#openSpace');await page.waitForSelector('#mySpace output:text("空间里")');
+    await click('#leaveSpace');await click('button[type=button]');
+    await page.fill('#account','走廊试排');await page.fill('#pass',crypto.randomUUID());
+    await click('button[type=submit]');await page.waitForSelector('#openSpace')
+  }
+  await passageCase(page,web);
 } finally {
   await browser.close();
   if(server?.pid && server.exitCode===null && server.signalCode===null) {

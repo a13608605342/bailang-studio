@@ -1,3 +1,4 @@
+import {hall} from './landmarks.js';
 import * as T from 'three';
 import {add,group,shape,box,ball,tube,beam,shade,ivory,wood,dark,ink,sage,plant,art,sign,v} from './geometry.js';
 import {catalog} from './catalog.js';
@@ -121,6 +122,7 @@ export function model(type,sit=false,clearTop=false){
  const p=new T.Group();
  if(type==='a'||type==='b')actor(p,type==='a',sit);
  if(type.startsWith('unit:'))buildUnit(p,type.slice(5));else furniture(p,type);
+ if(type==='hallStair')landing(p);
  if(type==='bench'){
   for(let i=0;i<5;i++)box(p,wood,0,.448,-.2+i*.11,1.98,.065,.096,.014);
   for(let i=0;i<3;i++)box(p,wood,0,.62+i*.135,-.245,1.98,.11,.065,.012);
@@ -166,6 +168,34 @@ export function model(type,sit=false,clearTop=false){
  if(type==='plant')plant(p,0,0,0,.95);
  return p
 }
+// The upper flight rises away from the hall. The lower flight meets its
+// threshold on the window side, at the same level as the walkable floor.
+function landing(p){
+ const z0=-hall.landing/2,z1=-z0;
+ const stone=0xc8c1b5,rail=0x375459,cutaway=group(p);
+ for(const side of [-1,1]){
+  const flight=group(p);
+  const x=side*1.07,sign=-side;
+  for(let n=0;n<10;n++){
+   const y=sign*(n+1)*.16,z=z0+n*.29+.145;
+   box(flight,stone,x,y-.101,z,2.06,.2,.29);
+   box(flight,0x818f8b,x,y,z-.124,2.03,.009,.03);
+   if(!(n%2))box(flight,rail,side*.095,y+.42,z,.045,.86,.045)
+  }
+  beam(flight,rail,[side*.095,.82,z0+.08],[side*.095,.82+sign*1.6,z0+2.98],.044);
+  box(flight,stone,0,sign*1.6-.095,z1-.65,4.28,.19,1.3);
+  box(side>0?cutaway:flight,ivory,side*2.23,1.05,0,.16,5.9,hall.landing);
+  box(side>0?cutaway:flight,0x82a29c,side*2.135,.56+sign*1.6,z1-.65,.06,1.12,1.3)
+ }
+ box(cutaway,ivory,0,1.05,z1,4.6,5.9,.15);
+ box(cutaway,ivory,0,4,0,4.6,.1,hall.landing);
+ box(cutaway,ivory,0,3.6,z0,4.6,.8,.1);
+ box(cutaway,sage,0,.65,z1-.095,4.4,2.45,.055);
+ for(const x of [-1.5,-.5,.5,1.5])box(cutaway,0xbfdbdd,x,.65,z1-.133,.934,2.31,.024);
+ box(cutaway,ivory,0,2.63,z1-.15,4.28,.55,.1);
+ sign(cutaway,'楼 梯 间',0,2.63,z1-.208,1.42,.36,Math.PI);
+ cutaway.traverse(o=>{o.layers.set(2);o.castShadow=false})
+}
 function corridor(p){
  box(p,0x8d9899,0,-.13,0,4.64,.24,15);
  for(let j=0;j<20;j++)for(let i=0;i<6;i++)box(p,(i+j)%2?0xe3ded1:0xd7d6c9,-1.875+i*.75,-.014,j*.75-7.125,.744,.028,.744);
@@ -173,16 +203,16 @@ function corridor(p){
  box(p,ivory,-2.23,1.61,0,.18,3.22,15);
  box(p,0x8faeaa,-2.126,.57,0,.034,1.14,15);
  box(p,sage,-2.108,1.15,0,.05,.052,15);
- for(let i=0;i<3;i++){
-  let z=-5.04+i*5;
+ for(const [i,bay] of hall.bays.entries()){
+  const z=bay.door;
   box(p,0x526d71,-2.075,1.25,z,.11,2.5,1.46);
   box(p,0xbc9464,-2.013,1.202,z,.055,2.398,1.305);
   box(p,0x5b7677,-1.974,1.78,z,.03,.74,.86);
   box(p,0xc6dfe1,-1.948,1.78,z,.03,.65,.77);
   box(p,ink,-1.945,1.05,z+.45,.11,.06,.22);
   sign(p,'高二 · '+(3-i)+'班',-2.016,2.746,z,1.14,.285,Math.PI/2);
-  box(p,0x526c6a,-2.09,1.81,z+1.72,.09,1.04,1.55);
-  for(let a=0;a<3;a++)box(p,[ivory,0xf6d595,ivory][a],-2.038,1.84,z+1.25+a*.46,.01,.58,.37);
+  box(p,0x526c6a,hall.boardX,1.81,bay.board,.09,1.04,hall.boardWidth);
+  for(let a=0;a<3;a++)box(p,[ivory,0xf6d595,ivory][a],hall.boardX+.052,1.84,bay.board-.47+a*.46,.01,.58,.37);
  }
  const glass=group(p);
  box(glass,0xacc3c0,2.21,.43,0,.16,.86,15);
