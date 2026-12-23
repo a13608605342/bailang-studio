@@ -20,7 +20,7 @@ export function identifyPart(part,prior){
 export function identify(project){
  project.version=project.version>=14||project.sets||project.story?.parts.some(p=>p.siteAs||p.relay)||
   project.scenes.some(s=>Object.values(s.items).some(o=>o.look||o.states||o.flipped||o.clearTop))?14:
-  project.version>=13||project.scenes.some(s=>s.takeFrom)?13:
+  project.version>=13||project.scenes.some(s=>s.takeFrom||s.rehearsal)?13:
   project.version>=12||project.scenes.some(s=>s.shell||Object.values(s.items).some(o=>o.kind==='atom'))?12:11;
  for(const p of project.story?.parts||[])if(!p.uid)identifyPart(p);
  indexAssets(project);

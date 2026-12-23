@@ -50,7 +50,7 @@ function motionControls(take){
  return '<section class="spaceRehearse motionControls"><b>'+title+'</b><p>'+esc(cue.part.replace(/^[△▲]/,'').trim())+'</p>'+controls+
   (performed?'<small>'+esc(label)+'</small>':'')+'</section>'
 }
-async function preload(scenes){
+export async function preload(scenes){
  const refs=new Map();
  for(const s of scenes)for(const o of Object.values(s.items)){
   for(const {asset} of [o,...o.states||[]])if(asset)refs.set([asset.release,asset.id,asset.rev,asset.sha].join('/'),asset)

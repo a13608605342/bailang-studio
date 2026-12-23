@@ -1,4 +1,5 @@
 import {esc,choices} from './desk.js';
+import {revisionPending} from './space-record.js';
 import {icon} from './icons.js';
 import {dialogue,isSceneHeading} from './script-data.js';
 
@@ -232,7 +233,8 @@ export function createScriptRoom(){
     if(term&&![num(i),group,s.place,s.head,s.when,...s.people,...s.props,...s.lines,s.info?.body].some(v=>v?.toLowerCase().includes(term)))return;
     if(group&&group!==prev)out.push(`<div class="episodeLabel">${esc(group)}</div>`);
     prev=group;
-    const state=bound?'已关联':s.drafts?.length?'有分镜':'待关联';
+    const pending=revisionPending(s,bound);
+    const state=pending?'动作有修改':bound?'已关联':s.drafts?.length?'有分镜':'待关联';
     out.push(`<button data-part="${i}" aria-current="${i===index?'true':'false'}" class="${i===index?'chosen':''}"><span>${num(i)}</span><div><b>${esc(s.place)}</b><small>${esc([s.space?s.space+'景':'',s.when].filter(Boolean).join(' · ')||'待补充')}</small></div><i class="${bound?'bound':s.drafts?.length?'planned':''}" title="${state}" aria-label="${state}"></i></button>`)
    });
    nav.innerHTML=out.join('')||'<div class="emptyRail">暂无匹配场次<button id="clearFilter">清除筛选</button></div>';

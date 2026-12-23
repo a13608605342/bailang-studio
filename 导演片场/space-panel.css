@@ -1,6 +1,52 @@
 #pre .readerTools #buildSpaces[hidden]{display:none}
 #pre .readerTools #buildSpaces{background:#453c29;border:1px solid #826535;color:var(--gold);margin-right:12px;padding:0 12px;height:30px}
 #pre .readerTools #buildSpaces:hover{background:#604b27}
+#pre #linkBox #reflowStage{color:var(--gold);background:#393328;border:1px solid #6c5838;margin:8px 5px 0 0}
+#reflow{padding:0;width:min(1540px,96vw);height:min(900px,94dvh);max-width:none;max-height:none;overflow:hidden;background:#191b20;--flow-line:#363941}
+#reflow[open]{display:grid;grid-template-rows:56px minmax(0,1fr) 64px}
+#reflow::backdrop{background:#090a0ecd;backdrop-filter:blur(5px)}
+#reflow header,#reflow footer,#reflow .flowTools,#reflow .flowScrub,#reflow .flowTitle,#flowShots{display:flex;align-items:center;gap:10px}
+#reflow header,#reflow footer{position:static;grid-area:auto;background:#22242a;padding:0 20px;border:0}
+#reflow header{border-bottom:1px solid var(--flow-line)}
+#reflow footer{border-top:1px solid var(--flow-line);flex-direction:row}
+#pre [data-part] i[aria-label="动作有修改"]{background:var(--gold);box-shadow:0 0 0 3px #ffd27525}
+#pre [data-part]:has(i[aria-label="动作有修改"]) small:after{content:" · 动作有修改";color:var(--gold)}
+#reflow strong{font-size:15px;white-space:nowrap}
+#reflow header span,#flowShot{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#reflow header span,#flowShot,#flowClock,#flowEvidence,#flowStatus,#reflow .flowTitle small{color:#aeb6c5;font-size:12px}
+#reflow #flowStatus.warn{color:#ffba82}
+#reflow header select{width:auto;min-width:135px}
+#reflow button{flex-shrink:0;white-space:nowrap}
+#reflow .flowGrid{display:grid;grid-template-columns:minmax(0,1fr) clamp(310px,26vw,385px);min-height:0}
+#reflow .flowView{padding:16px 20px;min-width:0;display:grid;gap:12px;grid-template-rows:auto minmax(130px,1fr) auto auto minmax(65px,17%);overflow:auto}
+#reflow .flowTools,#reflow .flowScrub,#flowShots{min-width:0}
+#flowShots{overflow-x:auto;gap:6px;padding-bottom:5px}
+#reflow button[aria-pressed=true]{background:#473d2d;color:var(--gold);box-shadow:inset 0 0 0 1px #957342}
+#reflow .flowFrames{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-height:0}
+#reflow figure{margin:0;min-width:0;min-height:0;position:relative;background:#13151a;border:1px solid var(--flow-line);overflow:hidden;border-radius:9px}
+#reflow figcaption{position:absolute;left:10px;top:10px;padding:5px 10px;background:#15171ddd;color:#c9ced9;border-radius:5px;font-size:12px;z-index:1}
+#reflow figure+figure figcaption,#reflow .flowRow em{color:var(--gold)}
+#reflow canvas{display:block;width:100%;height:100%;object-fit:contain;position:static}
+#flowTime{flex:1;min-width:60px}
+#flowClock{font-variant-numeric:tabular-nums;white-space:nowrap}
+#flowEvidence{padding:10px 14px;background:#202329;border-radius:7px;overflow:auto}
+#flowEvidence b{color:#f1f2f5}
+#flowEvidence p,#reflow aside p{margin:5px 0;overflow-wrap:anywhere}
+#reflow aside{background:#202228;border-left:1px solid var(--flow-line);grid-area:auto;padding:0 16px 16px;overflow:auto}
+#reflow .flowTitle{justify-content:space-between;background:#202228;padding:18px 0;position:sticky;top:0;border-bottom:1px solid var(--flow-line);z-index:1}
+#reflow h4,#flowList summary{font-size:12px;font-weight:500;color:#c1cad9;margin:17px 0 9px}
+#flowList summary{cursor:pointer}
+#reflow .flowRow{display:flex;align-items:flex-start;gap:9px;padding:11px 10px;margin-bottom:6px;background:#292c34;border-radius:7px;overflow-wrap:anywhere}
+#reflow .flowRow:has(input){cursor:pointer}
+#reflow .flowRow:has(input:disabled){opacity:.56;cursor:not-allowed}
+#reflow .flowRow:has(input:checked){background:#37332c;box-shadow:inset 0 0 0 1px #695735}
+#reflow .flowRow input{margin:2px 0 0;flex:none;width:15px;height:15px;accent-color:var(--gold)}
+#reflow .flowRow b{display:block;font-size:13px;font-weight:500}
+#reflow .flowRow small{display:block;margin-top:4px;font-size:12px;color:#b7bfcb;line-height:1.6}
+#reflow .flowRow em{margin-left:auto;white-space:nowrap;font-size:11px;font-style:normal}
+#flowList p,#flowNotes p{font-size:12px;line-height:1.7;color:#aeb5c2}
+#flowNotes p{color:#f4c992;padding:7px 0;border-top:1px solid var(--flow-line)}
+@media(max-width:1100px){#reflow .flowFrames{grid-template-columns:1fr;grid-template-rows:1fr 1fr}#reflow .flowView{padding:12px;gap:7px}}
 #spaces{padding:0;width:min(1480px,96vw);height:min(920px,94dvh);max-height:none;max-width:none;overflow:hidden;background:#191b20;border:1px solid #454955;border-radius:14px}
 #spaces[open]{display:grid;grid-template-rows:56px minmax(0,1fr) 62px}
 #spaces::backdrop{background:rgba(8,9,12,.76);backdrop-filter:blur(5px)}

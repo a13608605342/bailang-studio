@@ -5,7 +5,7 @@ import {stageInteraction} from './space-interactions.js';
 import {rowFor} from './space-intent.js';
 import {obstacle,coverage} from './space-coverage.js';
 import {aspect} from './format.js';
-import {round} from './motion.js';
+import {round,sample,shotStart} from './motion.js';
 import {stageDrafts} from './staging.js';
 import {breadth} from './scale.js';
 
@@ -88,7 +88,13 @@ export function accessibleMarks(shell,blocks,radius){
 function prepareRoutes(s,scene,objects,cast,roomBlocks,notes,byId,interaction){
  const reservedBlocks=interaction?.a?roomBlocks.concat(interaction.swept):roomBlocks;
  const {w,d}=s.shell,occupied=[],starts=[],ends=[],jobs=[];
- const commands=cast.map((a,i)=>({a,i,...direction(scene,a,objects,byId)}));
+ const held=a=>scene.retake?.held.has(a.uid);
+ for(const a of cast.filter(held)){
+  const last=sample(a,shotStart(s,s.shots.length));
+  ends.push(last);
+  if(!a.keys?.length&&!a.moves?.length)occupied.push([last])
+ }
+ const commands=cast.map((a,i)=>({a,i,...direction(scene,a,objects,byId)})).filter(c=>!held(c.a));
  commands.sort((a,b)=>Number(!!a.from)-Number(!!b.from)||Number(!!b.target)-Number(!!a.target));
  const moving=commands.filter(c=>c.from);
  const endpoint=(p,used)=>used.every(q=>distance(p,q)>.84);
@@ -147,7 +153,7 @@ function prepareRoutes(s,scene,objects,cast,roomBlocks,notes,byId,interaction){
   const look=talking?other:(typeof target==='object'?target:other);
   a.yaw=look?heading(a,look):0
  }
- const duration=scene.p.drafts?.reduce((sum,c)=>sum+c.sec,0)||26;
+ const duration=scene.retake?.length||scene.p.drafts?.reduce((sum,c)=>sum+c.sec,0)||26;
  const routes=schedule(jobs,duration-.14);
  if(!routes.length){
   notes.push('无法在当前空间和时长内安全错开 '+jobs.map(j=>j.a.name).join('、')+'，仅预排终点站位');
@@ -176,7 +182,7 @@ export function directSpace(s,scene,byId,notes,format,interaction){
  const ratio=aspect(format);
  const plans=s.shell?prepareRoutes(s,scene,objects,cast,blocks,notes,byId,interaction):corridor?passageRoutes(scene,cast,blocks,notes,reachable):schedule([],0);
  function stage(plan){
-  for(const a of cast)delete a.keys;
+  for(const a of cast)if(!scene.retake?.held.has(a.uid))delete a.keys;
   for(const {a,keys} of plan.tracks){
    a.keys=keys;
    keys.at(-1).yaw=a.yaw
@@ -202,7 +208,11 @@ export function directSpace(s,scene,byId,notes,format,interaction){
   }
   best.actions=[];
   stageInteraction(best,interaction,scene,byId,ratio);
-  placeStates(best,cues,scene.p);
+  if(scene.retake){
+   // State events follow the retained cut durations, not regenerated ones.
+   const timing={...best.s,shots:scene.retake.shots};
+   placeStates({...best,s:timing},cues,{...scene.p,drafts:[{}]})
+  }else placeStates(best,cues,scene.p);
   return best
  }).sort((a,b)=>a.score-b.score)
 }

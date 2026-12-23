@@ -14,7 +14,7 @@ export function continuation(project,part,source,edge='end',relight=false){
   throw Error('来源或目标场次有变化，请重新选择同一地点的场次');
  const time=edge==='end'?shotStart(source,source.shots.length):0;
  const s=structuredClone(source),pose=itemsAt(source,time),base=createScene(s.location);
- delete s.folder;delete s.cut;s.at=0;s.uid=uuid();s.sel='cam';
+ delete s.folder;delete s.cut;delete s.rehearsal;s.at=0;s.uid=uuid();s.sel='cam';
  s.name=(validName(part.place)?part.place:base.name).slice(0,21)+' · '+String(parts.indexOf(part)+1).padStart(2,'0');
  s.takeFrom={stage:source.uid,name:source.name,edge,time};
  for(const [id,o] of Object.entries(s.items)){
