@@ -28,7 +28,7 @@ export const primitives=[
 export const rowFor=(byId,o)=>byId.get(o.asset?.id||'builtin_'+o.kind);
 const bad=new Set(['卡片','电话','屏幕','箱子','戒指','信封','输入设备','植物','药盒']);
 const clean=v=>String(v).normalize('NFKC').toLowerCase().replace(/\s/g,'');
-const counts={'一':1,'二':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8};
+const counts={'一':1,'二':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
 function dictionary(rows){
  const names=new Map();
  for(const row of rows)for(const alias of [row.name,...row.aliases||[]]){
@@ -44,7 +44,7 @@ function dictionary(rows){
   for(const m of text.matchAll(pattern)){
    const row=names.get(m[0]),before=text.slice(0,m.index).split(/[，,；;。！？、]/).pop();
    if(/(?:没有|不见|无|不再有|并无|空无|想起|提及|回忆起|找不到|撤走了?)(?:任何|一[张把个台只])?$/.test(before))continue;
-   const q=before.match(/([一二两三四五六七八1-9])(?:张|把|排|只|个|台|盏|瓶|组|架|辆|套|部|盆)?$/)?.[1];
+   const q=before.match(/([一二两三四五六七八九1-9])(?:张|把|排|只|个|台|盏|瓶|组|架|辆|套|部|盆|封|份|本|件|杯)?$/)?.[1];
    const after=text.slice(m.index+m[0].length).split(/[，,；;。！？、]/)[0];
    const hint=before.split(/走向|走到|跑向|跑到|冲向|退到|移到|赶到|奔向|来到|去往|绕到/).pop().slice(-9)+(after.match(/^(?:在|放在|紧贴|摆在|靠|紧靠|位于|置于).{0,4}/)?.[0]||'');
    const placement=before.split(/走向|走到|跑向|跑到|冲向|移到/).pop().slice(-18);

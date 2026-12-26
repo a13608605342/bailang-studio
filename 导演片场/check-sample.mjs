@@ -108,8 +108,9 @@ try {
   const {passageCase}=await import('./check-passage.mjs');
   const {interactionCase,interactionData}=await import('./check-interactions.mjs');
   const {reflowCase,reflowData}=await import('./check-reflow.mjs');
-  if(!web){interactionData();reflowData()}
-  for(const [account,run] of [['走廊试排',passageCase],['物件试排',interactionCase],['局部重排',reflowCase]]){
+  const {additionCase,additionData}=await import('./check-additions.mjs');
+  if(!web){interactionData();reflowData();additionData()}
+  for(const [account,run] of [['走廊试排',passageCase],['物件试排',interactionCase],['局部重排',reflowCase],['补入回归',additionCase]]){
    if(web){
     await click('[data-page=script]');await click('#openSpace');await page.waitForSelector('#mySpace output:text("空间里"), #spaceRows button');
     await click('#leaveSpace');await click('button[type=button]');

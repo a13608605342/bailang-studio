@@ -9,7 +9,7 @@ import {round,sample,shotStart} from './motion.js';
 import {stageDrafts} from './staging.js';
 import {breadth} from './scale.js';
 
-import {distance,heading,schedule} from './space-traffic.js';
+import {distance,heading,schedule,fixedPaths,closest,stationary} from './space-traffic.js';
 const actor=o=>['a','b'].includes(o.kind)&&!o.hide;
 function segment(a,b,valid){
  const steps=Math.ceil(distance(a,b)/.08);
@@ -67,7 +67,20 @@ function direction(scene,a,objects,byId){
  }
  const text=snippets.join('。');
  const move=text.match(/从([^。；]{1,18}?)(?:走到|走向|跑到|跑向|来到|移到|退到|冲到|冲向|赶到|赶往|奔向|去往|绕到|穿过.{1,10}?到)([^。；]{1,18})/);
- const find=id=>id&&objects.find(o=>rowFor(byId,o)?.id===id);
+ const find=id=>{
+  if(!id)return;
+  const matches=objects.filter(o=>rowFor(byId,o)?.id===id);
+  if(!scene.retake)return matches[0];
+  const {bindings}=scene.retake,need=scene.wants.get(id);
+  const bound=bindings.get(need?.word)||bindings.get(need?.row.name);
+  if(bound)return bound;
+  if(matches.length>1){
+   if(scene.interaction?.assetId===id)return scene.retake.operated;
+   scene.retake.notes.push(a.name+' · '+(need?.word||matches[0].name)+' 有多个实例，请指定目标，未自动选取');
+   return
+  }
+  return matches[0]
+ };
  function place(phrase){
   const mentions=[...scene.wants.values()].filter(w=>phrase.includes(w.word)).sort((u,v)=>phrase.indexOf(u.word)-phrase.indexOf(v.word));
   const object=find(mentions[0]?.row.id);
@@ -79,22 +92,43 @@ function direction(scene,a,objects,byId){
  const start=find(cue?.from)||(['window','door'].includes(cue?.from)?cue.from:null)||place(move?.[1]||'');
  const target=find(cue?.target)||place(move?.[2]||text);
  const from=enter?'door':start&&target&&start!==target?start:null;
+ if(scene.retake){
+  const anchors=[from,target].filter(o=>o?.uid&&scene.retake.added.has(o.uid));
+  if(anchors.length)scene.retake.anchors.set(a.uid,anchors.map(o=>o.uid))
+ }
  return {target,from,speed:/跑|冲|奔/.test(text)?2:/快步|急步/.test(text)?1.52:1.18}
 }
 export function accessibleMarks(shell,blocks,radius){
  const nav=reachable(shell,blocks,[],radius);
  return mark=>nav.valid(mark)&&nav.queue.some(p=>distance(p,mark)<.36&&segment(p,mark,nav.valid))
 }
+// Reserve a reachable stopping area while choosing the floor position.
+// A free footprint behind a row of furniture is not a usable acting mark.
+export function approachTest(shell,objects,lookup,person){
+ const radius=breadth(person)/2+.09;
+ const held=objects.filter(o=>actor(o)&&o!==person&&stationary(o)).map(o=>[sample(o,0)]);
+ const blocks=objects.filter(o=>lookup(o)).map(o=>obstacle(o,lookup(o)));
+ return candidate=>{
+  const target=obstacle(candidate,lookup(candidate));
+  let nav;
+  try{nav=reachable(shell,blocks.concat(target),held,radius)}
+  catch{return false}
+  return nav.queue.some(p=>distance(p,nav.start)>1.06&&Math.abs(p.x)<shell.w/2-.48&&
+   target.gap(p)<1.18&&segment(p,candidate,(q,t)=>blocks.every(b=>b.gap(q)>.03||t>.9)))
+ }
+}
 function prepareRoutes(s,scene,objects,cast,roomBlocks,notes,byId,interaction){
  const reservedBlocks=interaction?.a?roomBlocks.concat(interaction.swept):roomBlocks;
  const {w,d}=s.shell,occupied=[],starts=[],ends=[],jobs=[];
  const held=a=>scene.retake?.held.has(a.uid);
+ const fixed=fixedPaths(scene,cast);
  for(const a of cast.filter(held)){
   const last=sample(a,shotStart(s,s.shots.length));
+  starts.push(sample(a,0));
   ends.push(last);
-  if(!a.keys?.length&&!a.moves?.length)occupied.push([last])
+  if(stationary(a))occupied.push([last])
  }
- const commands=cast.map((a,i)=>({a,i,...direction(scene,a,objects,byId)})).filter(c=>!held(c.a));
+ const commands=cast.map((a,i)=>({a,i})).filter(c=>!held(c.a)).map(c=>({...c,...direction(scene,c.a,objects,byId)}));
  commands.sort((a,b)=>Number(!!a.from)-Number(!!b.from)||Number(!!b.target)-Number(!!a.target));
  const moving=commands.filter(c=>c.from);
  const endpoint=(p,used)=>used.every(q=>distance(p,q)>.84);
@@ -124,6 +158,7 @@ function prepareRoutes(s,scene,objects,cast,roomBlocks,notes,byId,interaction){
   for(const p of nav.queue){
    if(distance(p,entrance)<(target==='door'&&from&&from!=='door'?0:1.06)||Math.abs(p.x)>w/2-.48||!endpoint(p,ends))continue;
    if(from&&distance(p,nav.start)<.55)continue;
+   if(!from&&fixed.some(t=>closest([{x:p.x,z:p.z,time:0}],t.keys).min<radius+breadth(t.a)/2))continue;
    let cost=distance(p,pref);
    if(focus&&!landmark){
     cost=cost*.25+Math.abs(distance(p,focus)-.96)*2+Math.max(0,p.z-focus.z)*.88;
@@ -154,7 +189,7 @@ function prepareRoutes(s,scene,objects,cast,roomBlocks,notes,byId,interaction){
   a.yaw=look?heading(a,look):0
  }
  const duration=scene.retake?.length||scene.p.drafts?.reduce((sum,c)=>sum+c.sec,0)||26;
- const routes=schedule(jobs,duration-.14);
+ const routes=schedule(jobs,duration-.14,fixed);
  if(!routes.length){
   notes.push('无法在当前空间和时长内安全错开 '+jobs.map(j=>j.a.name).join('、')+'，仅预排终点站位');
   return schedule([],0)

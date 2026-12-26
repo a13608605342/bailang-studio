@@ -16,6 +16,7 @@ import {canPerform,matches,interactionPlan,rememberInteraction} from './space-in
 
 const k=rules.furnishingScale,rad=Math.PI/180;
 const clean=n=>n.replace(/[<>&"\u0000-\u001f]/g,'').trim().slice(0,28);
+export {atom,standing,mount};
 const atom=(row,o={})=>({...(row.kind?{kind:row.kind}:{kind:'atom',asset:row.ref}),name:row.name,origin:uuid(),x:k*(o.x||0),y:k*(o.y||0),z:k*(o.z||0),yaw:o.yaw||0,size:k*(o.size||1)});
 function standing(row){
  return row.placement.allowed.includes('floor')&&(row.category!=='prop'||!row.placement.allowed.includes('table')||/包/.test(row.name))
@@ -88,12 +89,12 @@ function ground(site,byId,notes,casting){
  if(fallback)return fallback;
  throw Error('布景超出可用空间，请减少或旋转组合')
 }
-function mount(need,objects,lookup,slots,key){
+function mount(need,objects,lookup,slots,key,usable=()=>true){
  const {row,support}=need;
  if(!row.placement.allowed.includes('table'))return;
  const saved=slots.get(key);
  const side=need.zone==='left'?-1:need.zone==='right'?1:0;
- const hosts=objects.filter(o=>o.asset&&(!support||o.asset.id===support))
+ const hosts=objects.filter(o=>o.asset&&(!support||o.asset.id===support)&&usable(o))
   .sort((a,b)=>Number(b.origin===saved?.host)-Number(a.origin===saved?.host)||Number(/桌|茶几|台/.test(b.name))-Number(/桌|茶几|台/.test(a.name)));
  const [width,height,depth]=row.size.map(v=>v*k);
  for(const h of hosts){
@@ -104,6 +105,23 @@ function mount(need,objects,lookup,slots,key){
   if(w<width||d<depth)continue;
   const horizontal=side?[side*.55,side*.95,0,-side*.5,-side*.95]:[0,.5,-.5,.95,-.95];
   const positions=[0,.8,-.8].flatMap(v=>horizontal.map(u=>({a:x+u*(w-width)/2,b:z+v*(d-depth)/2})));
+  // Fixed slots can miss a narrow free interval left by a hand-placed prop.
+  // Also try the usable bounds and the projected edges of neighbours in
+  // host-local coordinates. The same exact overlap test applies below.
+  const xs=new Set([x,x+(w-width)/2,x-(w-width)/2]),zs=new Set([z,z+(d-depth)/2,z-(d-depth)/2]);
+  for(const p of objects){
+   const r=lookup(p);
+   if(p===h||p.hide||!r||p.y+r.size[1]*p.size<=h.y+y+.0001||h.y+y+height<=p.y)continue;
+   const u=(p.x-h.x)*c-(p.z-h.z)*s,v=(p.x-h.x)*s+(p.z-h.z)*c;
+   const angle=(p.yaw-h.yaw)*rad,ca=Math.abs(Math.cos(angle)),sa=Math.abs(Math.sin(angle));
+   const [pw,,pd]=r.size.map(t=>t*p.size+.06);
+   const dx=(ca*pw+sa*pd+width+.03)/2+.001,dz=(ca*pd+sa*pw+depth+.03)/2+.001;
+   if(Math.abs(u-x)>dx+w/2||Math.abs(v-z)>dz+d/2)continue;
+   xs.add(u-dx);xs.add(u+dx);zs.add(v-dz);zs.add(v+dz)
+  }
+  const edges=[...xs].flatMap(a=>[...zs].map(b=>({a,b})));
+  const cost=p=>Math.abs(p.a-x-side*(w-width)/2)+Math.abs(p.b-z);
+  positions.push(...edges.sort((a,b)=>cost(a)-cost(b)));
   // Keep a position in host-local metres, without sharing mutable prop state between scenes.
   if(saved?.host===h.origin&&(!side||side*(saved.a-x)>0))positions.unshift(saved);
   for(const {a,b} of positions){
@@ -115,7 +133,7 @@ function mount(need,objects,lookup,slots,key){
     if(p===h||p.hide||!r||p.y+r.size[1]*p.size<=o.y+.0001||o.y+height<=p.y)return false;
     return SAT.testPolygonPolygon(f.poly,footprintBox(p,'old',0,r).poly)
    }))continue;
-   if(!saved)slots.set(key,{a,b,host:h.origin});
+   if(!saved)slots.set(key,{a,b,host:h.origin,uid:h.uid});
    return o
   }
  }
