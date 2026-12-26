@@ -253,6 +253,35 @@ export function interactionView(s,a,o,keys,propKeys,byId,ratio,start){
  return best?.cam
 }
 
+// Supplemental shots play after the original cut, so solve from the actual
+// end poses rather than a generated shot's position on a different timeline.
+export function pickupView(s,id,lookup,ratio,time){
+ const poses=[],blocks=[];
+ let target,volume;
+ for(const [key,o] of Object.entries(s.items)){
+  if(o.hide||o.kind==='lamp')continue;
+  const {x,y,z,yaw}=sample(o,time);
+  const a={...o,x,y,z,yaw,keys:undefined,moves:undefined};
+  if(key===id)target=a;
+  if(actor(a))poses.push({a,x,y,z,yaw});
+  else{
+   const size=lookup(a)?.size||hall.furniture[a.kind];
+   if(!size)continue;
+   const b=obstacle(a,{size});
+   if(key===id)volume=b;
+   blocks.push(b)
+  }
+ }
+ if(!target||!actor(target)&&!volume)return;
+ const person=actor(target),size=person?0:Math.max(volume.span,volume.top-target.y);
+ const focus=person?target.y+stature(target)*.82:(volume.top+target.y)/2;
+ const other=person&&poses.find(p=>p.a!==target)?.a;
+ const lens=person?[[43,2.2],[32,1.65],[22,1.14]]:[[size<.18?64:50,Math.max(.48,size*2.4)],[32,Math.max(.55,size*1.6)]];
+ for(const [mm,distance] of lens){
+  const choice=anglesFor(target,other,blocks,[{time:0,poses}],s.shell||hall,ratio,mm,distance,focus)[0];
+  if(choice)return {...choice.cam,name:target.name.slice(0,24)+(person?'中近景':'特写'),target:target.name,framing:person?'近景':'特写',sec:3}
+ }
+}
 function cameraInFurniture(cam,blocks,target){
  return blocks.some(b=>b.o!==target&&b.o.y<cam.y&&b.top>cam.y-.16&&b.gap(cam)<.12)
 }

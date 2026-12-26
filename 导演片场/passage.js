@@ -1,7 +1,7 @@
 import {hall} from './landmarks.js';
 import {breadth} from './scale.js';
-import {round} from './motion.js';
-import {schedule,distance,heading} from './space-traffic.js';
+import {round,sample} from './motion.js';
+import {schedule,distance,heading,fixedPaths,stationary} from './space-traffic.js';
 
 const move=/走向|走到|跑向|跑到|冲向|奔向|来到|朝.{1,10}(?:走去|跑去|走远)|往.{1,10}(?:走|跑)/;
 const follow=/跟上|追上去|紧跟|跟着走/;
@@ -69,7 +69,8 @@ function cuesFor(scene,cast,notes){
 // Snap acting marks to the reachable component, then solve every route with
 // stationary actors blocked and the other moving actors reserved in time.
 export function passageRoutes(scene,cast,blocks,notes,reachable){
- const {actors,spread,leader,second,intro}=cuesFor(scene,cast,notes);
+ const held=a=>scene.retake?.held.has(a.uid);
+ const {actors,spread,leader,second,intro}=cuesFor(scene,cast.filter(a=>!held(a)),notes);
  const bay=hall.bays[scene.bay??1],board={x:hall.boardX,z:bay.board};
  const marks={board:{x:board.x+1.06,z:board.z},entry:hall.entry,exit:hall.exit,
   door:{x:-1.08,z:bay.door},window:{x:1.34,z:bay.board},bench:{x:-.48,z:-1.65}};
@@ -77,6 +78,10 @@ export function passageRoutes(scene,cast,blocks,notes,reachable){
  if(stop!=='board')marks.board=marks[stop];
  const bounds={w:hall.walkWidth,d:hall.walkDepth};
  const occupied=[],starts=[],ends=[],jobs=[];
+ for(const a of cast.filter(held)){
+  starts.push(sample(a,0));ends.push(sample(a,scene.retake.length));
+  if(stationary(a))occupied.push([sample(a,0)])
+ }
  function snap(nav,p,used,name){
   let goal,cost=Infinity;
   for(const q of nav.queue){
@@ -127,8 +132,8 @@ export function passageRoutes(scene,cast,blocks,notes,reachable){
   const look=other?.a||(c.to||c.spot)==='board'&&stop==='board'&&board;
   c.a.yaw=look?heading(c.a,look):180
  }
- const limit=(scene.p.drafts?.reduce((n,c)=>n+c.sec,0)||28)-intro-.14;
- const plans=leader&&jobs.length!==2?[]:schedule(jobs,limit);
+ const limit=(scene.retake?.length||scene.p.drafts?.reduce((n,c)=>n+c.sec,0)||28)-intro-.14;
+ const plans=leader&&jobs.length!==2?[]:schedule(jobs,limit,fixedPaths(scene,cast));
  if(!plans.length){
   notes.push('现有时长或路线无法满足走位与等待，仅排终点，原镜头保留');
   return schedule([],0)

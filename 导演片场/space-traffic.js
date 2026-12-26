@@ -1,4 +1,4 @@
-import {round} from './motion.js';
+import {round,sample} from './motion.js';
 import {breadth} from './scale.js';
 
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -103,13 +103,37 @@ function divert(job,reserved,limit,delay){
  }
  return result
 }
-function trial(order,limit,lead){
+// Fixed trajectories take part in separation tests only. Never emit them
+// in the generated tracks, where waits / turn keys could rewrite them.
+export function stationary(a){
+ if(!a.keys?.length&&!a.moves?.length)return true;
+ const start=sample(a,0);
+ return !a.moves?.length&&(!a.keys?.length||a.keys.every(k=>distance(start,k)<.01))
+}
+export function fixedPaths(scene,cast){
+ if(!scene.retake)return [];
+ const paths=[];
+ for(const a of cast){
+  if(!scene.retake.held.has(a.uid)||stationary(a))continue;
+  const keys=[],end=Math.min(scene.retake.length,Math.max(a.keys?.at(-1)?.time||0,...(a.moves||[]).map(m=>m.start+m.duration)));
+  const times=new Set([0,end,...(a.keys||[]).map(k=>k.time).filter(t=>t<end)]);
+  if(a.moves?.length)for(let i=1;i/10<end;i++)times.add(i/10);
+  for(const time of [...times].sort((a,b)=>a-b)){
+   const {x,z}=sample(a,time);
+   keys.push({x,z,time})
+  }
+  paths.push({a,keys})
+ }
+ return paths
+}
+function trial(order,limit,lead,fixed){
  const tracks=[];
  for(const [i,job] of order.entries()){
   const delay=i?lead:0;
-  let track=routeFor(job,tracks,limit,delay);
+  const reserved=fixed.concat(tracks);
+  let track=routeFor(job,reserved,limit,delay);
   if(job.wait==null&&(!track||track.wait>1.6)){
-   const bypass=divert(job,tracks,limit,delay);
+   const bypass=divert(job,reserved,limit,delay);
    if(bypass&&(!track||bypass.keys.at(-1).time+.4<track.keys.at(-1).time))track=bypass
   }
   if(!track)return;
@@ -124,20 +148,20 @@ function trial(order,limit,lead){
  const score=end+tracks.reduce((n,t)=>n+t.wait*.38+(t.detour?.25:0),0);
  return {tracks,end,nearest,time,score,first:tracks[0]?.a.name}
 }
-export function schedule(routes,limit){
+export function schedule(routes,limit,locked=[]){
  const jobs=routes.filter(j=>j.path.length>1);
- if(!jobs.length)return [trial([],limit,0)];
+ if(!jobs.length)return [trial([],limit,0,locked)];
  if(jobs.some(j=>j.wait!=null)){
-  const fixed=trial(jobs,limit,0);
+  const fixed=trial(jobs,limit,0,locked);
   return fixed?[fixed]:[]
  }
  const results=[];
  for(let i=0;i<Math.min(jobs.length,4);i++){
   const order=[jobs[i],...jobs.filter(j=>j!==jobs[i])];
-  const plan=trial(order,limit,jobs.length>1?.4:0);
+  const plan=trial(order,limit,jobs.length>1?.4:0,locked);
   if(!plan)continue;
   // Retry with a larger separation in time only if the moving view needs it.
-  if(jobs.length>1)plan.stagger=delay=>trial(order,limit,delay);
+  if(jobs.length>1)plan.stagger=delay=>trial(order,limit,delay,locked);
   results.push(plan)
  }
  return results.sort((a,b)=>a.score-b.score)

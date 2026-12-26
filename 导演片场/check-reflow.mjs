@@ -19,23 +19,26 @@ const stage=(p,i=1)=>p.scenes.find(s=>s.uid===p.story.parts[i].link);
 const person=s=>Object.values(s.items).find(o=>o.name==='江雨'&&!o.hide);
 const shifted=s=>Object.values(s.items).find(o=>o.keys?.some(k=>k.action==='glide'));
 const actor=s=>Object.values(s.items).find(o=>o.keys?.some(k=>k.action==='pull'));
-function generate(text,rows){
+export function generate(text,rows){
  const p=createProject('重排测试');p.scenes=[createScene(6)];p.scenes[0].shots.length=1;
  p.story={source:text,parsed:'',parts:[],brief:{ratio:'16:9'}};identify(p);
  const plan=planScript(p,rows);
  for(const site of plan.sites)site.result=generateSite(plan,site);
  return decode(JSON.stringify(acceptSpaces(plan).project))
 }
-function update(p,text){
+export function update(p,text){
  p.story.parts=breakdown(text,p.story.parts,p.story.parsed);
  p.story.source=p.story.parsed=text;identify(p);return p
 }
 const all=t=>new Set(changesOf(t).map(r=>r.uid));
 const approx=(s,d)=>assert(Math.abs(distance(shifted(s),shifted(s).keys.at(-1))-d)<.012);
-export function reflowData(){
+export function libraryRows(){
  const path=file('../本地双端/data/objects/models/releases/'+library.release+'/manifest.json');
  const manifest=JSON.parse(fs.readFileSync(fs.existsSync(path)?path:file('../本地双端/data/objects/models/manifest.json')));
- const rows=manifest.assets.filter(r=>!r.testOnly).map(r=>({...r,ref:{release:library.release,id:r.id,rev:r.rev,sha:r.sha256}}));
+ return manifest.assets.filter(r=>!r.testOnly).map(r=>({...r,ref:{release:library.release,id:r.id,rev:r.rev,sha:r.sha256}}))
+}
+export function reflowData(){
+ const rows=libraryRows();
  const original=generate(source,rows),p=structuredClone(original),s=stage(p),side=person(s);
  assert(s.rehearsal);approx(s,.45);
  s.shots[0].mm=71;s.shots[0].note='手调';s.shots[0].inSec=.1;s.shots[0].outSec=s.shots[0].sec;
